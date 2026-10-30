@@ -82,6 +82,21 @@
       ]
     },
     {
+      "id": "vsock-local-namespace-mode",
+      "name": "VSOCK local namespace mode",
+      "description": "Configures local VSOCK mode for Pod network namespaces on workers and schedulable masters",
+      "maturity": "GA",
+      "install": "always",
+      "assets": [
+        "vsock-local",
+        "vsock-local-master"
+      ],
+      "rollout": {
+        "expected_disruption": "nodeRebootRequired",
+        "coverage": "none"
+      }
+    },
+    {
       "id": "in-flight-operations",
       "name": "In-Flight Operations",
       "description": "OperationRuleSet-based coordination for safe concurrent operations",
