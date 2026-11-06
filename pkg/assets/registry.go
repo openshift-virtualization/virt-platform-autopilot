@@ -120,8 +120,12 @@ type AssetMetadata struct {
 	Conditions           []AssetCondition                `json:"conditions,omitempty"`
 	TemplateParams       map[string]string               `json:"template_params,omitempty"` // Arbitrary per-asset render parameters
 	NodeDisruptionPolicy *NodeDisruptionPolicyDependency `json:"node_disruption_policy,omitempty"`
-	RenderedContent      *unstructured.Unstructured      `json:"-"` // Cached rendered content
-	RequiredCRD          string                          `json:"-"` // Derived from template at load time; empty for core API types
+	// OmitFromGolden excludes the rendered object from the published golden
+	// ConfigMap. Use it for assets whose rendered payload preserves live
+	// cluster state that readers without source-object access must not see.
+	OmitFromGolden  bool                       `json:"omit_from_golden,omitempty"`
+	RenderedContent *unstructured.Unstructured `json:"-"` // Cached rendered content
+	RequiredCRD     string                     `json:"-"` // Derived from template at load time; empty for core API types
 }
 
 // NodeDisruptionPolicyDependency opts a MachineConfig asset into rebootless
@@ -204,6 +208,8 @@ type Registry struct {
 	loader  *Loader
 }
 
+var configMapDataKey = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
 // NewRegistry creates a new asset registry
 func NewRegistry(loader *Loader) (*Registry, error) {
 	// Load metadata.yaml
@@ -215,6 +221,9 @@ func NewRegistry(loader *Loader) (*Registry, error) {
 	catalog := &AssetCatalog{}
 	if err := yaml.Unmarshal(data, catalog); err != nil {
 		return nil, fmt.Errorf("failed to parse asset catalog: %w", err)
+	}
+	if err := validateInspectionAssetKeys(catalog); err != nil {
+		return nil, err
 	}
 
 	// Derive RequiredCRD for each asset by parsing its template
@@ -242,6 +251,18 @@ func NewRegistry(loader *Loader) (*Registry, error) {
 		catalog: catalog,
 		loader:  loader,
 	}, nil
+}
+
+// validateInspectionAssetKeys keeps the stable asset ID usable as the
+// <asset-id>.json key in the published golden ConfigMap.
+func validateInspectionAssetKeys(catalog *AssetCatalog) error {
+	for _, asset := range catalog.Assets {
+		key := asset.Name + ".json"
+		if asset.Name == "" || asset.Name == "index" || asset.Name == "generation" || len(key) > 253 || !configMapDataKey.MatchString(key) {
+			return fmt.Errorf("asset name %q cannot be used as an inspection ConfigMap data key", asset.Name)
+		}
+	}
+	return nil
 }
 
 func resolveNodeDisruptionPolicyDependencies(assetList []AssetMetadata) error {

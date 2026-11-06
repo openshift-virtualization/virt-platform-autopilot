@@ -1,0 +1,25 @@
+# Namespaced permissions for publishing the Console inspection ConfigMaps.
+# Kept out of the ClusterRole so publication cannot touch a matching object
+# in any other namespace. Applied by config/rbac/kustomization.yaml and
+# hack/deploy-local.sh.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: virt-platform-autopilot-inspection
+  namespace: openshift-cnv
+rules:
+  # Inspection ConfigMaps are owned by the HCO. Kubernetes owner reference
+  # admission requires delete on each dependent, so keep this permission
+  # strictly scoped to the two bounded inspection objects in this namespace.
+  - apiGroups:
+      - ""
+    resourceNames:
+      - virt-platform-autopilot-golden
+      - virt-platform-autopilot-inspection
+    resources:
+      - configmaps
+    verbs:
+      - delete
+      - get
+      - patch
+      - update

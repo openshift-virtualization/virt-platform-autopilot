@@ -159,6 +159,8 @@ deploy_operator() {
     kubectl apply --context "kind-$CLUSTER_NAME" -f config/rbac/service_account.yaml
     kubectl apply --context "kind-$CLUSTER_NAME" -f config/rbac/role.yaml
     kubectl apply --context "kind-$CLUSTER_NAME" -f config/rbac/role_binding.yaml
+    kubectl apply --context "kind-$CLUSTER_NAME" -f config/rbac/role_inspection.yaml
+    kubectl apply --context "kind-$CLUSTER_NAME" -f config/rbac/inspection_role_binding.yaml
 
     # Determine the actual image name to use
     # Podman prefixes with localhost/, so we need to use that in the deployment
@@ -226,6 +228,8 @@ undeploy_operator() {
 
     kubectl delete --context "kind-$CLUSTER_NAME" -f config/manager/manager.yaml --ignore-not-found=true
     kubectl delete --context "kind-$CLUSTER_NAME" -f config/rbac/role_binding.yaml --ignore-not-found=true
+    kubectl delete --context "kind-$CLUSTER_NAME" -f config/rbac/inspection_role_binding.yaml --ignore-not-found=true
+    kubectl delete --context "kind-$CLUSTER_NAME" -f config/rbac/role_inspection.yaml --ignore-not-found=true
     kubectl delete --context "kind-$CLUSTER_NAME" -f config/rbac/role.yaml --ignore-not-found=true
     kubectl delete --context "kind-$CLUSTER_NAME" -f config/rbac/service_account.yaml --ignore-not-found=true
 
