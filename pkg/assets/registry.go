@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/yaml"
 )
@@ -45,6 +46,8 @@ const (
 	ConditionTypeFeatureGate          ConditionType = "feature-gate"
 	ConditionTypeKubeVirtFeatureGate  ConditionType = "kubevirt-feature-gate"
 	ConditionTypeAnnotation           ConditionType = "annotation"
+	ConditionTypeAnyAnnotation        ConditionType = "annotation-any"
+	ConditionTypeAllAnnotations       ConditionType = "annotation-all"
 	ConditionTypeImage                ConditionType = "image"
 	ConditionTypeHCOFieldUnconfigured ConditionType = "hco-field-unconfigured"
 	ConditionTypeTopology             ConditionType = "topology"
@@ -55,6 +58,7 @@ type AssetCondition struct {
 	Type     ConditionType `json:"type"`
 	Detector string        `json:"detector,omitempty"` // For hardware-detection
 	Key      string        `json:"key,omitempty"`      // For annotation
+	Keys     []string      `json:"keys,omitempty"`     // For annotation-any
 	Value    string        `json:"value,omitempty"`    // For annotation/feature-gate
 	Path     string        `json:"path,omitempty"`     // For hco-field-unconfigured (dot-separated spec path)
 	Field    string        `json:"field,omitempty"`    // For topology (TopologyContext.AsMap key)
@@ -216,6 +220,9 @@ func NewRegistry(loader *Loader) (*Registry, error) {
 	if err := yaml.Unmarshal(data, catalog); err != nil {
 		return nil, fmt.Errorf("failed to parse asset catalog: %w", err)
 	}
+	if err := validateInspectionAssetKeys(catalog); err != nil {
+		return nil, err
+	}
 
 	// Derive RequiredCRD for each asset by parsing its template
 	for i := range catalog.Assets {
@@ -242,6 +249,18 @@ func NewRegistry(loader *Loader) (*Registry, error) {
 		catalog: catalog,
 		loader:  loader,
 	}, nil
+}
+
+// validateInspectionAssetKeys keeps the stable asset ID usable as the
+// <asset-id>.json key in the published golden ConfigMap.
+func validateInspectionAssetKeys(catalog *AssetCatalog) error {
+	for _, asset := range catalog.Assets {
+		key := asset.Name + ".json"
+		if asset.Name == "" || asset.Name == "index" || asset.Name == "generation" || len(key) > 253 || len(validation.IsConfigMapKey(key)) != 0 {
+			return fmt.Errorf("asset name %q cannot be used as an inspection ConfigMap data key", asset.Name)
+		}
+	}
+	return nil
 }
 
 func resolveNodeDisruptionPolicyDependencies(assetList []AssetMetadata) error {
@@ -536,18 +555,13 @@ func (e *DefaultConditionEvaluator) EvaluateCondition(ctx context.Context, condi
 		return slices.Contains(e.KVFeatureGates, condition.Value), nil
 
 	case ConditionTypeAnnotation:
-		if condition.Key == "" {
-			return false, fmt.Errorf("annotation condition requires key field")
-		}
-		actualValue, ok := e.Annotations[condition.Key]
-		if !ok {
-			return false, nil
-		}
-		// If no value specified, just check existence
-		if condition.Value == "" {
-			return true, nil
-		}
-		return actualValue == condition.Value, nil
+		return e.evaluateAnnotations(condition, false)
+
+	case ConditionTypeAnyAnnotation:
+		return e.evaluateAnnotations(condition, false)
+
+	case ConditionTypeAllAnnotations:
+		return e.evaluateAnnotations(condition, true)
 
 	case ConditionTypeImage:
 		if condition.Key == "" {
@@ -565,6 +579,30 @@ func (e *DefaultConditionEvaluator) EvaluateCondition(ctx context.Context, condi
 	default:
 		return false, fmt.Errorf("unknown condition type: %s", condition.Type)
 	}
+}
+
+func (e *DefaultConditionEvaluator) evaluateAnnotations(condition AssetCondition, requireAll bool) (bool, error) {
+	keys := condition.Keys
+	if condition.Type == ConditionTypeAnnotation {
+		if condition.Key == "" {
+			return false, fmt.Errorf("annotation condition requires key field")
+		}
+		keys = []string{condition.Key}
+	}
+	if len(keys) == 0 {
+		return false, fmt.Errorf("%s condition requires keys field", condition.Type)
+	}
+	for _, key := range keys {
+		actualValue, found := e.Annotations[key]
+		matches := found && (condition.Value == "" || actualValue == condition.Value)
+		if matches && !requireAll {
+			return true, nil
+		}
+		if !matches && requireAll {
+			return false, nil
+		}
+	}
+	return requireAll, nil
 }
 
 func (e *DefaultConditionEvaluator) evaluateHCOFieldUnconfigured(condition AssetCondition) (bool, error) {

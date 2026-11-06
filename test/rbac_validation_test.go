@@ -159,6 +159,57 @@ var _ = Describe("RBAC Permissions Validation", func() {
 		Expect(found).To(BeTrue(), "ClusterRole should have read permissions for CRDs")
 	})
 
+	It("should not grant inspection ConfigMap deletion cluster-wide", func() {
+		expectedNames := map[string]bool{
+			"virt-platform-autopilot-inspection": true,
+			"virt-platform-autopilot-golden":     true,
+		}
+		found := false
+		for _, rule := range clusterRole.Rules {
+			hasCoreGroup := false
+			for _, group := range rule.APIGroups {
+				if group == "" || group == "*" {
+					hasCoreGroup = true
+					break
+				}
+			}
+			hasConfigMaps := false
+			for _, resource := range rule.Resources {
+				if resource == "configmaps" || resource == "*" {
+					hasConfigMaps = true
+					break
+				}
+			}
+			if !hasCoreGroup || !hasConfigMaps {
+				continue
+			}
+			hasDelete := false
+			for _, verb := range rule.Verbs {
+				if verb == "delete" || verb == "*" {
+					hasDelete = true
+					break
+				}
+			}
+			if !hasDelete {
+				continue
+			}
+			actualNames := make(map[string]bool, len(rule.ResourceNames))
+			for _, name := range rule.ResourceNames {
+				actualNames[name] = true
+			}
+			Expect(actualNames).ToNot(BeEmpty(), "ConfigMap delete must be name-scoped")
+			for name := range actualNames {
+				Expect(expectedNames).To(HaveKey(name), "ConfigMap delete must be limited to the inspection objects")
+			}
+			for name := range actualNames {
+				if expectedNames[name] {
+					found = true
+				}
+			}
+		}
+		Expect(found).To(BeFalse(), "inspection ConfigMaps must not grant delete through the cluster-wide ClusterRole")
+	})
+
 	It("should have permissions for Nodes (hardware detection)", func() {
 		By("checking Node permissions")
 

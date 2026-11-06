@@ -309,7 +309,7 @@
       "description": "Integrated logging stack with LokiStack and ClusterLogForwarder",
       "maturity": "DP",
       "install": "opt-in",
-      "opt_in": "platform.kubevirt.io/enable-logging=true, platform.kubevirt.io/enable-audit-logging=true",
+      "opt_in": "platform.kubevirt.io/enable-logging=true",
       "requires": [
         "Loki Operator",
         "Red Hat OpenShift Logging Operator"

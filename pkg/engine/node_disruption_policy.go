@@ -30,6 +30,7 @@ import (
 	"github.com/kubevirt/virt-platform-autopilot/pkg/assets"
 	pkgcontext "github.com/kubevirt/virt-platform-autopilot/pkg/context"
 	"github.com/kubevirt/virt-platform-autopilot/pkg/overrides"
+	"github.com/kubevirt/virt-platform-autopilot/pkg/status"
 )
 
 const (
@@ -49,10 +50,122 @@ const (
 // singleton policy and how many file/unit entries changed.
 func (p *Patcher) ReconcileNodeDisruptionPolicies(ctx context.Context, allAssets []assets.AssetMetadata, active map[string]bool, pruneTombstoneActions bool, renderCtx *pkgcontext.RenderContext) (bool, int, error) {
 	desired, allowCreate, err := p.aggregateNodeDisruptionPolicies(allAssets, active, pruneTombstoneActions, renderCtx)
-	if err != nil || desired == nil {
+	if err != nil {
+		p.observeNodeDisruptionPolicyAssets(nodeDisruptionPolicyAssets(allAssets), nodeDisruptionPolicyStatusObject(), "applyFailed", status.AssetReasonNodeDisruptionPolicyAggregationFail, false, renderCtx)
 		return false, 0, err
 	}
-	return p.reconcileAggregateNodeDisruptionPolicy(ctx, desired, allowCreate)
+	if desired == nil {
+		p.observeNodeDisruptionPolicyAssets(nodeDisruptionPolicyAssets(allAssets), nodeDisruptionPolicyStatusObject(), "excluded", status.AssetReasonRootExclusion, false, renderCtx)
+		return false, 0, nil
+	}
+	managed, applied, changes, err := p.reconcileAggregateNodeDisruptionPolicy(ctx, desired, allowCreate)
+	state, reason := "synced", ""
+	if err != nil {
+		state, reason = "applyFailed", status.AssetReasonNodeDisruptionPolicyApplyFail
+	} else if !applied {
+		state, reason = "unmanaged", status.AssetReasonUserOptOut
+	}
+	included, skipped := p.activeNodeDisruptionPolicyAssets(allAssets, active, renderCtx)
+	p.observeNodeDisruptionPolicyAssets(included, desired, state, reason, applied, renderCtx)
+	for _, asset := range skipped {
+		reason := status.AssetReasonConditionNotMet
+		for _, dependent := range allAssets {
+			if dependent.NodeDisruptionPolicy != nil && dependent.NodeDisruptionPolicy.PolicyAsset() != nil && dependent.NodeDisruptionPolicy.PolicyAsset().Name == asset.Name && active[dependent.Name] {
+				reason = status.AssetReasonRootExclusion
+				break
+			}
+		}
+		status.DefaultStore.MarkAssetUnavailable(asset.Name, reason)
+	}
+	return managed, changes, err
+}
+
+// MarkNodeDisruptionPolicyAssetsPending records that active policy sidecars
+// were intentionally skipped for this reconcile. The singleton must never be
+// partially reconciled when one policy template is unavailable, but retaining
+// a prior synced observation would falsely claim a current successful apply.
+func (p *Patcher) MarkNodeDisruptionPolicyAssetsPending(allAssets []assets.AssetMetadata, active map[string]bool, renderCtx *pkgcontext.RenderContext) {
+	assets, _ := p.activeNodeDisruptionPolicyAssets(allAssets, active, renderCtx)
+	p.observeNodeDisruptionPolicyAssets(assets, nodeDisruptionPolicyStatusObject(), "staged", status.AssetReasonNodeDisruptionPolicyPending, false, renderCtx)
+}
+
+func (p *Patcher) observeNodeDisruptionPolicyAssets(policyAssets []assets.AssetMetadata, object *unstructured.Unstructured, state, reason string, applied bool, renderCtx *pkgcontext.RenderContext) {
+	for _, asset := range policyAssets {
+		if sidecar, err := p.renderNodeDisruptionPolicySidecar(&asset, renderCtx); err == nil && sidecar != nil {
+			status.DefaultStore.SetGolden(asset.Name, sidecar)
+			if applied {
+				status.DefaultStore.SetDesired(asset.Name, sidecar)
+			} else {
+				status.DefaultStore.ClearDesired(asset.Name)
+			}
+		}
+		status.DefaultStore.ObserveSharedAsset(asset.Name, object, state, reason, "spec.nodeDisruptionPolicy")
+	}
+}
+
+func (p *Patcher) renderNodeDisruptionPolicySidecar(policyAsset *assets.AssetMetadata, renderCtx *pkgcontext.RenderContext) (*unstructured.Unstructured, error) {
+	if renderCtx == nil {
+		return nil, nil
+	}
+	want, err := p.renderNodeDisruptionPolicy(policyAsset, renderCtx)
+	if err != nil || want == nil {
+		return nil, err
+	}
+	return &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": machineConfigurationAPIVersion,
+		"kind":       machineConfigurationKind,
+		"metadata":   map[string]any{"name": machineConfigurationName},
+		"spec":       map[string]any{"nodeDisruptionPolicy": want},
+	}}, nil
+}
+
+func nodeDisruptionPolicyStatusObject() *unstructured.Unstructured {
+	object := &unstructured.Unstructured{}
+	object.SetAPIVersion(machineConfigurationAPIVersion)
+	object.SetKind(machineConfigurationKind)
+	object.SetName(machineConfigurationName)
+	return object
+}
+
+func nodeDisruptionPolicyAssets(allAssets []assets.AssetMetadata) []assets.AssetMetadata {
+	seen := map[string]bool{}
+	var policies []assets.AssetMetadata
+	for _, asset := range allAssets {
+		if asset.NodeDisruptionPolicy == nil || asset.NodeDisruptionPolicy.PolicyAsset() == nil {
+			continue
+		}
+		policy := asset.NodeDisruptionPolicy.PolicyAsset()
+		if !seen[policy.Name] {
+			seen[policy.Name] = true
+			policies = append(policies, *policy)
+		}
+	}
+	return policies
+}
+
+func (p *Patcher) activeNodeDisruptionPolicyAssets(allAssets []assets.AssetMetadata, active map[string]bool, renderCtx *pkgcontext.RenderContext) (included, skipped []assets.AssetMetadata) {
+	seen := map[string]bool{}
+	policies := nodeDisruptionPolicyAssets(allAssets)
+	for _, asset := range allAssets {
+		if asset.NodeDisruptionPolicy == nil || asset.NodeDisruptionPolicy.PolicyAsset() == nil || !active[asset.Name] {
+			continue
+		}
+		policy := asset.NodeDisruptionPolicy.PolicyAsset()
+		_, participates, err := p.nodeDisruptionPolicyEntriesForDependent(&asset, renderCtx, nodeDisruptionPolicyExclusionRules(renderCtx))
+		if err != nil || !participates {
+			continue
+		}
+		if !seen[policy.Name] {
+			seen[policy.Name] = true
+			included = append(included, *policy)
+		}
+	}
+	for _, policy := range policies {
+		if !seen[policy.Name] {
+			skipped = append(skipped, policy)
+		}
+	}
+	return included, skipped
 }
 
 // reconcileAggregateNodeDisruptionPolicy deliberately retains the live
@@ -63,7 +176,7 @@ func (p *Patcher) ReconcileNodeDisruptionPolicies(ctx context.Context, allAssets
 // node-level API, just as they are not allowed for MachineConfig.
 // The second return value is the number of file/unit entry changes so callers
 // can log after other assets without changing apply order.
-func (p *Patcher) reconcileAggregateNodeDisruptionPolicy(ctx context.Context, desired *unstructured.Unstructured, allowCreate bool) (bool, int, error) {
+func (p *Patcher) reconcileAggregateNodeDisruptionPolicy(ctx context.Context, desired *unstructured.Unstructured, allowCreate bool) (bool, bool, int, error) {
 	live := &unstructured.Unstructured{}
 	live.SetGroupVersionKind(desired.GroupVersionKind())
 	err := p.applier.Get(ctx, client.ObjectKey{Name: desired.GetName()}, live)
@@ -72,20 +185,20 @@ func (p *Patcher) reconcileAggregateNodeDisruptionPolicy(ctx context.Context, de
 		// but must not create the singleton on clusters that never enabled an
 		// NDP-dependent feature.
 		if !allowCreate {
-			return false, 0, nil
+			return false, false, 0, nil
 		}
 		changes := nodeDisruptionPolicyChangeCount(desired, nil)
 		_, err = p.applier.Apply(ctx, desired, true)
-		return err == nil, changes, err
+		return err == nil, err == nil, changes, err
 	}
 	if err != nil {
-		return false, 0, fmt.Errorf("read aggregate node disruption policy: %w", err)
+		return false, false, 0, fmt.Errorf("read aggregate node disruption policy: %w", err)
 	}
 	if !allowCreate && !HasManagedByLabel(live) {
-		return false, 0, nil
+		return false, false, 0, nil
 	}
 	if overrides.IsUnmanaged(live) {
-		return false, 0, nil
+		return false, false, 0, nil
 	}
 
 	annotations := live.GetAnnotations()
@@ -100,11 +213,11 @@ func (p *Patcher) reconcileAggregateNodeDisruptionPolicy(ctx context.Context, de
 	var maskErr error
 	desired, maskErr = overrides.MaskIgnoredFields(desired, live)
 	if maskErr != nil {
-		return false, 0, fmt.Errorf("mask aggregate node disruption policy ignored fields: %w", maskErr)
+		return false, false, 0, fmt.Errorf("mask aggregate node disruption policy ignored fields: %w", maskErr)
 	}
 	changes := nodeDisruptionPolicyChangeCount(desired, live)
 	_, err = p.applier.Apply(ctx, desired, true)
-	return tombstoneSafe && err == nil, changes, err
+	return tombstoneSafe && err == nil, err == nil, changes, err
 }
 
 // nodeDisruptionPolicyChangeCount returns how many file/unit entries differ
