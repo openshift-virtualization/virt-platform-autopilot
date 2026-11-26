@@ -42,7 +42,7 @@ SCHEMA_URL = "https://www.coderabbit.ai/integrations/schema.v{version}.json"
 DEFAULT_REPO = "openshift-virtualization/virt-platform-autopilot"
 TIMEOUT = 30
 SUPPORTED_VERSION = 3
-SCHEMA_SHA256 = "063fa5a9670f4b51a11be0c20da2c6d558d8a5f31f39dffdeb2d836c689a28bd"
+SCHEMA_SHA256 = "f83c5905348ef708c38608e064bc7196c157241bcb5c6a71645feac3d73a6347"
 
 errors = []
 warnings = []
