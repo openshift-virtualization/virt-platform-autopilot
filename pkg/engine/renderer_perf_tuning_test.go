@@ -479,21 +479,17 @@ func TestAssetMetadata(t *testing.T) {
 	if asset.Install != "opt-in" {
 		t.Errorf("kubelet-cpu-manager Install = %s, want opt-in", asset.Install)
 	}
+	if len(asset.Conditions) != 1 {
+		t.Errorf("kubelet-cpu-manager conditions = %#v, want only the opt-in annotation", asset.Conditions)
+	}
 
-	hasFeatureGate := false
 	hasCPUManagerAnnotation := false
 	for _, condition := range asset.Conditions {
-		if condition.Type == "kubevirt-feature-gate" && condition.Value == "CPUManager" {
-			hasFeatureGate = true
-		}
 		if condition.Type == "annotation" &&
 			condition.Key == "platform.kubevirt.io/enable-cpu-manager-perf-tunings" &&
 			condition.Value == "true" {
 			hasCPUManagerAnnotation = true
 		}
-	}
-	if !hasFeatureGate {
-		t.Error("kubelet-cpu-manager should require CPUManager feature gate")
 	}
 	if !hasCPUManagerAnnotation {
 		t.Error("kubelet-cpu-manager should require the platform.kubevirt.io/enable-cpu-manager-perf-tunings annotation")
