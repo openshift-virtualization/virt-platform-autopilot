@@ -123,6 +123,38 @@ Test with real Kubernetes cluster (Kind).
 4. **Write clear commit messages** describing what and why
 5. **Respond to review feedback** promptly
 
+### Automated Review and PR Labels
+
+Pull requests are reviewed automatically by CodeRabbit, configured in
+[`.coderabbit.yaml`](.coderabbit.yaml). The review is advisory: it does not
+approve, block, or merge anything, and its findings are suggestions for you and
+your human reviewers to weigh. CodeRabbit's own Go, shell, and Python linters
+are intentionally disabled there, because the Lint workflow already runs
+golangci-lint, `make shellcheck`, and `make lint-python` on every pull request.
+Note that `make lint` runs golangci-lint only; run `make shellcheck` and
+`make lint-python` separately when you change shell or Python assets.
+
+CodeRabbit applies the labels below. They are classification aids, not gates.
+
+| Label | Meaning |
+| --- | --- |
+| `high-risk` | Touches tombstones, MachineConfig assets, Node Disruption Policy metadata, or non-test code in `pkg/engine`, `pkg/controller`, `pkg/assets`, or `pkg/overrides`. These can delete managed resources, reboot nodes, or change SSA and override behavior. |
+| `low-risk` | Only documentation, tests, or generated feature-status output. |
+| `standard-risk` | Neither of the above. A neutral classification, not an unreviewed one. |
+| `GA-assets` | Changes an asset belonging to a GA feature. |
+| `non-GA-assets` | Changes an asset, but no affected feature is GA. |
+| `graduation` | Changes the derived maturity of an existing feature in either direction. Adding or removing a feature is not a graduation. |
+| `missing-jira-ref` | A graduating PR with no `CNV-<number>` reference in its title, description, or commits. Not applied to bot-authored PRs or PRs labeled `automated`, so a graduating asset sync still needs its Jira reference checked by hand. |
+
+Exactly one risk label and at most one asset-maturity label apply at a time. A
+graduating PR must cite its Jira issue, because the `Release Type` field on the
+corresponding epic has to be reconciled by hand with the new maturity:
+`Dev Preview` for DP, `Tech Preview` for TP, `GA` for GA. See the Feature
+maturity derivation section of [`docs/external-apis.md`](docs/external-apis.md)
+for how maturity is derived.
+
+Add `do-not-merge/work-in-progress` to skip automatic review while iterating.
+
 ### Contributor compliance with Developer Certificate of Origin (DCO)
 
 We require every contributor to certify that they are legally permitted to
