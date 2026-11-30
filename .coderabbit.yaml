@@ -1,0 +1,171 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v3.json
+version: 3
+
+reviews:
+  behavior:
+    path_filters:
+      - "!vendor/**"
+      - "!test/crds/**"
+      - "!docs/generated/**"
+      - "!config/rbac/role.yaml"
+    code_guidelines:
+      enabled: true
+      filePatterns:
+        - "**/AGENTS.md"
+        - "CONTRIBUTING.md"
+        - files: "docs/adding-assets.md"
+          applyTo: "assets/**"
+        - files: "docs/lifecycle-management.md"
+          applyTo: "assets/tombstones/**,pkg/assets/**"
+        - files: "docs/machineconfig-rollout-coalescing.md"
+          applyTo: "assets/active/machine-config/**,pkg/engine/**"
+        - files: "docs/anti-thrashing-design.md"
+          applyTo: "pkg/engine/**,pkg/controller/**"
+        - files: "docs/external-apis.md"
+          applyTo: "assets/**,pkg/engine/**"
+    merge_risk_instructions: >-
+      PRs that add, remove, rename, or modify assets under assets/active/, or
+      change their catalog mapping in assets/active/metadata.yaml, are high risk
+      when any affected asset belongs to a GA feature. Evaluate the complete,
+      post-change metadata catalog using the Feature maturity derivation section
+      of docs/external-apis.md: a feature is GA when its maturity is omitted and
+      every referenced asset has install: always. Resolve feature membership
+      through both assets and groups. Do not use framework.maturity to classify
+      individual assets. Treat changes to assets/tombstones/**,
+      assets/active/machine-config/**, entries in assets/active/metadata.yaml
+      that declare node_disruption_policy, or MachineConfiguration policy assets,
+      non-test production code in pkg/engine/**, pkg/controller/**,
+      pkg/assets/**, and pkg/overrides/** as high risk even when they are not GA
+      assets: they can delete managed resources, reboot nodes, or change SSA
+      reconciliation and user-override behavior. Changes limited to docs/**,
+      README.md, docs/generated/**, test/**, or **/*_test.go are low risk unless
+      they also modify a high-risk path.
+    security_risk_instructions: >-
+      Tombstones may delete only objects labeled
+      platform.kubevirt.io/managed-by=virt-platform-autopilot. config/rbac/role.yaml
+      is generated from the managed resource types and is excluded from review:
+      when a PR changes asset resource types or tombstones, expect a regenerated
+      role.yaml in the same PR and treat any widening of permissions implied by
+      the change as security relevant. Preserve SSA field
+      ownership and the validation and precedence of patches, ignored fields,
+      unmanaged mode, root exclusion, and the global autopilot opt-out.
+
+  auto_review:
+    incremental_review: true
+    labels:
+      # Skip WIP PRs and the CRD sync bot, whose PRs only touch the pinned
+      # CRD collection. KME sync PRs are deliberately not skipped: they rewrite
+      # assets/active/metadata.yaml and so must still be reviewed and labelled.
+      - "!do-not-merge/work-in-progress"
+      - "!crds"
+
+  tools:
+    golangci-lint:
+      enabled: false
+    shellcheck:
+      enabled: false
+    ruff:
+      enabled: false
+
+  output:
+    summary:
+      instructions: >-
+        Extract the Red Hat Jira key (CNV-<number>) from the PR title,
+        description, or commit messages and state it at the top of the summary.
+        When the description states a goal or acceptance criteria, assess
+        whether the diff covers them and call out anything stated but not
+        implemented, or implemented but not stated. Do not invent ticket
+        content that is not present in the PR.
+
+        When the PR changes the derived maturity of a feature in
+        assets/active/metadata.yaml, state the transition explicitly, for
+        example "feature kubelet-performance: TP -> GA". Derive maturity using
+        the Feature maturity derivation section of docs/external-apis.md: an
+        explicit feature maturity of dp or tp wins; otherwise the feature is DP
+        when any resolved asset has install: opt-in, and GA when every resolved
+        asset has install: always. Resolve assets through both the feature
+        assets and groups fields.
+
+        When a transition is present, remind the author that the Release Type
+        field on the corresponding Jira epic must match: Dev Preview for DP,
+        Tech Preview for TP, GA for GA.
+    metadata:
+      labels:
+        mode: apply
+        instructions:
+          - label: "GA-assets"
+            instructions: >-
+              Apply when the complete post-change PR diff adds, removes, renames,
+              or modifies any asset under assets/active/, or changes its catalog
+              mapping in assets/active/metadata.yaml, and that asset belongs to a
+              GA feature. A feature is GA when maturity is omitted and every
+              referenced asset has install: always; a single install: opt-in
+              asset makes it DP. Resolve asset membership by both feature
+              assets and groups. This is the canonical GA definition for all
+              label instructions; it mirrors the Feature maturity derivation
+              section of docs/external-apis.md. Include newly introduced assets.
+              Do not apply solely for docs, tests, generated feature-status output,
+              or framework.maturity.
+          - label: "non-GA-assets"
+            instructions: >-
+              Apply when the post-change PR diff adds, removes, renames, or
+              modifies assets under assets/active/, or changes their catalog
+              mapping in assets/active/metadata.yaml, but no affected asset
+              belongs to a GA feature. Determine GA exactly as described in the
+              GA-assets instruction above. This label is the non-GA counterpart
+              to GA-assets.
+          - label: "low-risk"
+            instructions: >-
+              Apply only when high-risk does not apply and every changed file is
+              under docs/** or test/**, is README.md, docs/generated/**, or
+              matches **/*_test.go. Do not apply when assets/active/**,
+              assets/tombstones/**, or their catalog metadata changes.
+          - label: "high-risk"
+            instructions: >-
+              Apply when the PR changes assets/tombstones/**,
+              assets/active/machine-config/**, entries in
+              assets/active/metadata.yaml that declare node_disruption_policy,
+              or MachineConfiguration policy assets,
+              or non-test production code in pkg/engine/**, pkg/controller/**,
+              pkg/assets/**, or pkg/overrides/**. Do not apply solely because a
+              matching path contains a **/*_test.go file. Apply independently of
+              GA-assets: a PR can have both labels when it modifies a GA asset in
+              one of these sensitive paths.
+          - label: "standard-risk"
+            instructions: >-
+              Apply when neither high-risk nor low-risk applies. This is the
+              neutral risk classification that replaces a stale high-risk or
+              low-risk label after an amended PR is re-reviewed. It may coexist
+              with GA-assets.
+          - label: "missing-jira-ref"
+            instructions: >-
+              Apply only when the graduation label applies to this PR and
+              neither the PR title, the PR description, nor any commit message
+              contains a Red Hat Jira key matching CNV-<number>. A graduating
+              PR must cite the Jira issue so the Release Type field on its epic
+              can be reconciled with the new maturity. Never apply to a PR that
+              does not change the derived maturity of a feature, and never
+              apply to PRs authored by bots or labeled automated.
+          - label: "graduation"
+            instructions: >-
+              Apply when the PR changes the derived maturity of any feature in
+              assets/active/metadata.yaml, in either direction. Derive maturity
+              as described in the GA-assets instruction above, with the
+              addition that an explicit feature maturity of dp or tp wins over
+              the install modes. A change that flips a feature between DP, TP,
+              and GA, including by adding or removing the maturity field or by
+              changing an asset install mode, is a graduation. Apply only when
+              the feature exists in both the pre-change and the post-change
+              catalog: a newly added or removed feature is not a graduation,
+              because no maturity transition occurred and no Jira epic field
+              needs reconciling. Do not apply for
+              regenerated docs/generated/feature-status.json alone or for
+              framework.maturity.
+        mutually_exclusive_groups:
+          asset-maturity:
+            - "GA-assets"
+            - "non-GA-assets"
+          risk:
+            - "low-risk"
+            - "high-risk"
+            - "standard-risk"
