@@ -463,9 +463,7 @@ assets:
     reconcile_order: 1
     conditions: []
 
-  # Phase 1: Opt-in - CPU Manager
-  # Gated on BOTH the KubeVirt CPUManager feature gate (VM CPU pinning) AND an
-  # explicit opt-in annotation: these kubelet perf tunings change node-level
+  # Phase 1: Opt-in - CPU Manager. These kubelet perf tunings change node-level
   # reserved resources and require deliberate opt-in (see CNV-96059).
   - name: kubelet-cpu-manager-node-disruption-policy
     path: active/machine-config/07-kubelet-cpu-manager-node-disruption-policy.yaml
@@ -482,8 +480,6 @@ assets:
     node_disruption_policy:
       asset: kubelet-cpu-manager-node-disruption-policy
     conditions:
-      - type: kubevirt-feature-gate
-        value: CPUManager
       - type: annotation
         key: platform.kubevirt.io/enable-cpu-manager-perf-tunings
         value: "true"
@@ -1315,10 +1311,6 @@ features:
         label: Enable CPU Manager performance tunings
         annotation: platform.kubevirt.io/enable-cpu-manager-perf-tunings
         value: "true"
-    prerequisites:
-      - type: kubevirtFeatureGate
-        name: CPUManager
-        reason: CPU Manager must be enabled in KubeVirt first
     rollout:
       expected_disruption: nodeDrainRequired
 

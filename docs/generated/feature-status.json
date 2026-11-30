@@ -170,7 +170,7 @@
       "description": "Dedicated CPU pinning for guaranteed QoS workloads.",
       "maturity": "DP",
       "install": "opt-in",
-      "opt_in": "kubevirtFeatureGate:CPUManager, platform.kubevirt.io/enable-cpu-manager-perf-tunings=true",
+      "opt_in": "platform.kubevirt.io/enable-cpu-manager-perf-tunings=true",
       "assets": [
         "kubelet-cpu-manager",
         "kubelet-cpu-manager-node-disruption-policy"
@@ -181,13 +181,6 @@
           "label": "Enable CPU Manager performance tunings",
           "annotation": "platform.kubevirt.io/enable-cpu-manager-perf-tunings",
           "value": "true"
-        }
-      ],
-      "prerequisites": [
-        {
-          "type": "kubevirtFeatureGate",
-          "name": "CPUManager",
-          "reason": "CPU Manager must be enabled in KubeVirt first"
         }
       ],
       "rollout": {
