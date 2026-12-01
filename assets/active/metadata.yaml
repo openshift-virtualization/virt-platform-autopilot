@@ -45,6 +45,14 @@ assets:
     reconcile_order: 1
     conditions: []
 
+  - name: coderabbit-e2e-ga-existing-feature
+    path: active/observability/coderabbit-e2e-ga-existing-feature.yaml
+    phase: 1
+    install: always
+    component: ConfigMap
+    reconcile_order: 1
+    conditions: []
+
   # Phase 1: Descheduler memory-aware rebalancing dashboard.
   # Auto-enabled when both the Perses (auto-detected) and Descheduler CRDs are present;
   # all panels query descheduler recording rules, so it is gated on the Descheduler CRD.
@@ -1297,7 +1305,7 @@ features:
   - name: Observability Enhancements
     id: observability-enhancements
     description: Enhanced observability with additional Prometheus alerting rules and advanced Perses dashboards in the OpenShift console
-    assets: [metrics-service, metrics-servicemonitor, prometheus-alerts, monitoring-ui-plugin, autopilot-dashboard]
+    assets: [metrics-service, metrics-servicemonitor, prometheus-alerts, monitoring-ui-plugin, autopilot-dashboard, coderabbit-e2e-ga-existing-feature]
     requires:
       - Cluster Observability Operator
 
