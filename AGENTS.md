@@ -76,6 +76,7 @@ make lint-python                 # Python assets, if present
 make test-alerts                 # Prometheus rule tests
 make lint-metrics                # Prometheus metric naming
 make lint-assets                 # Prohibited KubeletConfig check
+make lint-coderabbit             # .coderabbit.yaml schema and label existence
 make build                       # Build manager and CSV generator
 ```
 
