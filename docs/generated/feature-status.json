@@ -207,6 +207,25 @@
       }
     },
     {
+      "id": "coderabbit-e2e-new-non-ga-feature",
+      "name": "CodeRabbit E2E New Non-GA Feature",
+      "description": "Temporary CodeRabbit label-classification test. DO NOT MERGE.",
+      "maturity": "DP",
+      "install": "opt-in",
+      "opt_in": "platform.kubevirt.io/enable-coderabbit-e2e-new-non-ga-feature=true",
+      "assets": [
+        "coderabbit-e2e-new-non-ga-feature"
+      ],
+      "enablement": [
+        {
+          "id": "coderabbit-e2e-new-non-ga-feature",
+          "label": "Enable CodeRabbit E2E new non-GA feature",
+          "annotation": "platform.kubevirt.io/enable-coderabbit-e2e-new-non-ga-feature",
+          "value": "true"
+        }
+      ]
+    },
+    {
       "id": "file-based-swap-provisioning",
       "name": "File-based Swap Provisioning",
       "description": "Optional cheaper alternative to a dedicated swap partition; provisions file-backed swap sized to each worker's memory overcommitment, skipped on workers that have the dedicated partition. Swap activation remains managed by Swap Enablement",

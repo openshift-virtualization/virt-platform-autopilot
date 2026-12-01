@@ -45,6 +45,17 @@ assets:
     reconcile_order: 1
     conditions: []
 
+  - name: coderabbit-e2e-new-non-ga-feature
+    path: active/observability/coderabbit-e2e-new-non-ga-feature.yaml
+    phase: 1
+    install: opt-in
+    component: ConfigMap
+    reconcile_order: 1
+    conditions:
+      - type: annotation
+        key: platform.kubevirt.io/enable-coderabbit-e2e-new-non-ga-feature
+        value: "true"
+
   # Phase 1: Descheduler memory-aware rebalancing dashboard.
   # Auto-enabled when both the Perses (auto-detected) and Descheduler CRDs are present;
   # all panels query descheduler recording rules, so it is gated on the Descheduler CRD.
@@ -1259,6 +1270,17 @@ excluded_assets:
   - hco-golden-config
 
 features:
+  - name: CodeRabbit E2E New Non-GA Feature
+    id: coderabbit-e2e-new-non-ga-feature
+    description: Temporary CodeRabbit label-classification test. DO NOT MERGE.
+    maturity: dp
+    assets: [coderabbit-e2e-new-non-ga-feature]
+    enablement:
+      - id: coderabbit-e2e-new-non-ga-feature
+        label: Enable CodeRabbit E2E new non-GA feature
+        annotation: platform.kubevirt.io/enable-coderabbit-e2e-new-non-ga-feature
+        value: "true"
+
   - name: Swap Enablement
     id: swap-enablement
     description: Enables OpenShift worker nodes to safely use swap for virtualization workloads; swap requires pre-provisioned dedicated storage to be available
