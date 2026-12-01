@@ -48,6 +48,7 @@
       ],
       "assets": [
         "autopilot-dashboard",
+        "coderabbit-e2e-ga-existing-feature",
         "metrics-service",
         "metrics-servicemonitor",
         "monitoring-ui-plugin",
