@@ -1,5 +1,6 @@
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
+# CodeRabbit E2E test: harmless GA asset-content change. DO NOT MERGE.
 metadata:
   name: virt-platform-autopilot-alerts
   namespace: {{ .HCO.GetNamespace | default "openshift-cnv" }}
