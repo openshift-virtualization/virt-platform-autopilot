@@ -138,9 +138,9 @@ CodeRabbit applies the labels below. They are classification aids, not gates.
 
 | Label | Meaning |
 | --- | --- |
-| `high-risk` | Touches tombstones, MachineConfig assets, Node Disruption Policy metadata, or non-test code in `pkg/engine`, `pkg/controller`, `pkg/assets`, or `pkg/overrides`. These can delete managed resources, reboot nodes, or change SSA and override behavior. |
+| `high-risk` | Changes an asset in a GA feature, or touches tombstones, MachineConfig assets, MachineConfiguration policy assets, Node Disruption Policy metadata, or non-test code in `pkg/engine`, `pkg/controller`, `pkg/assets`, or `pkg/overrides`. GA assets are installed for all supported customers; the other paths can delete managed resources, reboot nodes, or change SSA and override behavior. |
 | `low-risk` | Only documentation, tests, or generated feature-status output. |
-| `standard-risk` | Neither of the above. A neutral classification, not an unreviewed one. |
+| `standard-risk` | Neither of the above, including ordinary non-GA asset changes. A neutral classification, not an unreviewed one. |
 | `GA-assets` | Changes an asset belonging to a GA feature. |
 | `non-GA-assets` | Changes an asset, but no affected feature is GA. |
 | `graduation` | Changes the derived maturity of an existing feature in either direction. Adding or removing a feature is not a graduation. |
