@@ -67,6 +67,17 @@ assets:
     reconcile_order: 1
     conditions: []
 
+  - name: coderabbit-e2e-non-ga-machineconfig
+    path: active/machine-config/98-coderabbit-e2e-non-ga-feature.yaml
+    phase: 1
+    install: opt-in
+    component: MachineConfig
+    reconcile_order: 1
+    conditions:
+      - type: annotation
+        key: platform.kubevirt.io/enable-coderabbit-e2e-non-ga-machineconfig
+        value: "true"
+
   # Phase 1: Opt-in - provisions file-backed swap. The always-on swap-enable
   # asset owns activation, avoiding concurrent swapon calls during boot.
   - name: file-based-swap-provisioning
@@ -1259,6 +1270,19 @@ excluded_assets:
   - hco-golden-config
 
 features:
+  - name: CodeRabbit E2E New Non-GA MachineConfig Feature
+    id: coderabbit-e2e-new-non-ga-machineconfig-feature
+    description: Temporary CodeRabbit MachineConfig label-classification test. DO NOT MERGE.
+    maturity: dp
+    assets: [coderabbit-e2e-non-ga-machineconfig]
+    enablement:
+      - id: coderabbit-e2e-non-ga-machineconfig
+        label: Enable CodeRabbit E2E non-GA MachineConfig feature
+        annotation: platform.kubevirt.io/enable-coderabbit-e2e-non-ga-machineconfig
+        value: "true"
+    rollout:
+      expected_disruption: nodeRebootPossible
+
   - name: Swap Enablement
     id: swap-enablement
     description: Enables OpenShift worker nodes to safely use swap for virtualization workloads; swap requires pre-provisioned dedicated storage to be available
