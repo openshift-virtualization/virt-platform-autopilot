@@ -24,22 +24,25 @@ reviews:
         - files: "docs/external-apis.md"
           applyTo: "assets/**,pkg/engine/**"
     merge_risk_instructions: >-
-      PRs that add, remove, rename, or modify assets under assets/active/, or
-      change their catalog mapping in assets/active/metadata.yaml, are high risk
-      when any affected asset belongs to a GA feature. Evaluate the complete,
+      Use the same risk taxonomy as the high-risk, standard-risk, and low-risk
+      labels below. High risk includes any change to an asset under
+      assets/active/ or its catalog mapping in assets/active/metadata.yaml when
+      that asset belongs to a GA feature: it is installed for all supported
+      customers. It also includes changes to assets/tombstones/**,
+      assets/active/machine-config/**, entries in assets/active/metadata.yaml
+      that declare node_disruption_policy, MachineConfiguration policy assets,
+      or non-test production code in pkg/engine/**, pkg/controller/**,
+      pkg/assets/**, or pkg/overrides/**.
+      These changes can delete managed resources, reboot nodes, or change SSA
+      reconciliation and user-override behavior. Changes limited to docs/**,
+      README.md, docs/generated/**, test/**, or **/*_test.go are low risk unless
+      they also modify a high-risk path. All other changes are standard risk.
+      Evaluate GA membership from the complete
       post-change metadata catalog using the Feature maturity derivation section
       of docs/external-apis.md: a feature is GA when its maturity is omitted and
       every referenced asset has install: always. Resolve feature membership
       through both assets and groups. Do not use framework.maturity to classify
-      individual assets. Treat changes to assets/tombstones/**,
-      assets/active/machine-config/**, entries in assets/active/metadata.yaml
-      that declare node_disruption_policy, or MachineConfiguration policy assets,
-      non-test production code in pkg/engine/**, pkg/controller/**,
-      pkg/assets/**, and pkg/overrides/** as high risk even when they are not GA
-      assets: they can delete managed resources, reboot nodes, or change SSA
-      reconciliation and user-override behavior. Changes limited to docs/**,
-      README.md, docs/generated/**, test/**, or **/*_test.go are low risk unless
-      they also modify a high-risk path.
+      individual assets.
     security_risk_instructions: >-
       Tombstones may delete only objects labeled
       platform.kubevirt.io/managed-by=virt-platform-autopilot. config/rbac/role.yaml
@@ -122,21 +125,24 @@ reviews:
               assets/tombstones/**, or their catalog metadata changes.
           - label: "high-risk"
             instructions: >-
-              Apply when the PR changes assets/tombstones/**,
+              Apply when the PR adds, removes, renames, or modifies an asset
+              under assets/active/, or changes its catalog mapping in
+              assets/active/metadata.yaml, and that asset belongs to a GA
+              feature. GA assets are installed for all supported customers.
+              Also apply when the PR changes assets/tombstones/**,
               assets/active/machine-config/**, entries in
               assets/active/metadata.yaml that declare node_disruption_policy,
               or MachineConfiguration policy assets,
               or non-test production code in pkg/engine/**, pkg/controller/**,
               pkg/assets/**, or pkg/overrides/**. Do not apply solely because a
               matching path contains a **/*_test.go file. Apply independently of
-              GA-assets: a PR can have both labels when it modifies a GA asset in
-              one of these sensitive paths.
+              GA-assets: a PR that changes a GA asset normally receives both
+              labels.
           - label: "standard-risk"
             instructions: >-
               Apply when neither high-risk nor low-risk applies. This is the
-              neutral risk classification that replaces a stale high-risk or
-              low-risk label after an amended PR is re-reviewed. It may coexist
-              with GA-assets.
+              neutral classification for ordinary changes, including non-GA
+              asset changes. It may coexist with either asset-maturity label.
           - label: "missing-jira-ref"
             instructions: >-
               Apply only when the graduation label applies to this PR and
