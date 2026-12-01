@@ -265,6 +265,17 @@ assets:
         key: platform.kubevirt.io/enable-stun-time
         value: "true"
 
+  - name: coderabbit-e2e-stun-time-extension
+    path: active/migration/coderabbit-e2e-stun-time-extension.yaml
+    phase: 1
+    install: opt-in
+    component: ConfigMap
+    reconcile_order: 1
+    conditions:
+      - type: annotation
+        key: platform.kubevirt.io/enable-stun-time
+        value: "true"
+
   # Phase 1: OpenShift Kubelet (MachineConfig dropping files to /etc/openshift/kubelet.conf.d)
   - name: kubelet-perf-settings-node-disruption-policy
     path: active/machine-config/03-kubelet-perf-settings-node-disruption-policy.yaml
@@ -1495,7 +1506,7 @@ features:
       cooldownSeconds=30, startAfterIteration=5 (initialMs defaults to 150);
       more specific MigrationPolicies still override.
     maturity: dp
-    assets: [stun-time]
+    assets: [stun-time, coderabbit-e2e-stun-time-extension]
     enablement:
       - id: stun-time
         label: Enable stun time tuning

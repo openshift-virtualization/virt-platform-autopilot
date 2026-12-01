@@ -3,6 +3,7 @@
 # the lowest precedence so more specific policies still win.
 apiVersion: migrations.kubevirt.io/v1alpha1
 kind: MigrationPolicy
+# CodeRabbit E2E test: harmless non-GA asset-content change. DO NOT MERGE.
 metadata:
   name: stun-time
 spec:

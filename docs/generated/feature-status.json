@@ -473,6 +473,7 @@
       "install": "opt-in",
       "opt_in": "platform.kubevirt.io/enable-stun-time=true",
       "assets": [
+        "coderabbit-e2e-stun-time-extension",
         "stun-time"
       ],
       "enablement": [
