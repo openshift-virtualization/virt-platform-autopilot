@@ -1,6 +1,5 @@
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
-# CodeRabbit E2E initial GA change; removed by a follow-up commit. DO NOT MERGE.
 metadata:
   name: virt-platform-autopilot-alerts
   namespace: {{ .HCO.GetNamespace | default "openshift-cnv" }}
