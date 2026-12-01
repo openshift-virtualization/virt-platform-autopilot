@@ -144,14 +144,29 @@ CodeRabbit applies the labels below. They are classification aids, not gates.
 | `GA-assets` | Changes an asset belonging to a GA feature. |
 | `non-GA-assets` | Changes an asset, but no affected feature is GA. |
 | `graduation` | Changes the derived maturity of an existing feature in either direction. Adding or removing a feature is not a graduation. |
-| `missing-jira-ref` | A graduating PR with no `CNV-<number>` reference in its title, description, or commits. Not applied to bot-authored PRs or PRs labeled `automated`, so a graduating asset sync still needs its Jira reference checked by hand. |
+| `graduation-to-ga` | Promotes an existing feature from DP or TP to GA. |
+| `graduation-from-ga` | Demotes an existing feature from GA to DP or TP. |
+| `new-ga-feature` | Introduces a new GA feature; it is not a graduation, but needs release-process review. |
+| `missing-jira-ref` | A graduation or new GA feature with no `CNV-<number>` reference in its title, description, or commits. Not applied to bot-authored PRs or PRs labeled `automated`. |
+| `release-type-mismatch` | The cited public Jira issue, or its explicit public parent Epic, shows a Release Type that disagrees with the derived feature maturity. Advisory only. |
+| `release-type-unverified` | A CNV reference exists, but public Jira access cannot resolve the relevant Epic and its explicit Release Type. Advisory only. |
+| `release-type-verified` | The cited public Jira issue, or its explicit public parent Epic, shows a Release Type that matches the derived feature maturity. Advisory only. |
 
-Exactly one risk label and at most one asset-maturity label apply at a time. A
-graduating PR must cite its Jira issue, because the `Release Type` field on the
-corresponding epic has to be reconciled by hand with the new maturity:
-`Dev Preview` for DP, `Tech Preview` for TP, `GA` for GA. See the Feature
+Exactly one risk label and at most one asset-maturity label apply at a time.
+Graduating PRs and new GA features must cite their Jira issue, because the
+`Release Type` field on the corresponding Epic has to be reconciled with the
+new maturity: `Dev Preview` for DP, `Tech Preview` for TP, `GA` for GA.
+CodeRabbit uses a cited Epic directly, or follows an explicitly shown public
+parent/Epic relationship from a cited child issue. If it cannot resolve that
+hierarchy and the field publicly, it applies `release-type-unverified`. These
+labels are advisory and do not replace manual release approval. See the Feature
 maturity derivation section of [`docs/external-apis.md`](docs/external-apis.md)
 for how maturity is derived.
+
+When one PR requires several public Release Type comparisons, CodeRabbit uses
+one outcome: any mismatch wins; otherwise any unresolved comparison is
+`release-type-unverified`; `release-type-verified` requires every comparison to
+match.
 
 Add `do-not-merge/work-in-progress` to skip automatic review while iterating.
 
