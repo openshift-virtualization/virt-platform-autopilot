@@ -45,6 +45,14 @@ assets:
     reconcile_order: 1
     conditions: []
 
+  - name: coderabbit-e2e-new-ga-feature
+    path: active/observability/coderabbit-e2e-new-ga-feature.yaml
+    phase: 1
+    install: always
+    component: ConfigMap
+    reconcile_order: 1
+    conditions: []
+
   # Phase 1: Descheduler memory-aware rebalancing dashboard.
   # Auto-enabled when both the Perses (auto-detected) and Descheduler CRDs are present;
   # all panels query descheduler recording rules, so it is gated on the Descheduler CRD.
@@ -1259,6 +1267,11 @@ excluded_assets:
   - hco-golden-config
 
 features:
+  - name: CodeRabbit E2E New GA Feature
+    id: coderabbit-e2e-new-ga-feature
+    description: Temporary CodeRabbit label-classification test. DO NOT MERGE.
+    assets: [coderabbit-e2e-new-ga-feature]
+
   - name: Swap Enablement
     id: swap-enablement
     description: Enables OpenShift worker nodes to safely use swap for virtualization workloads; swap requires pre-provisioned dedicated storage to be available

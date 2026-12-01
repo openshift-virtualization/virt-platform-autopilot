@@ -31,6 +31,7 @@ The autopilot applies opinionated best practices and manages your platform autom
 <!-- BEGIN FEATURE STATUS -->
 | Feature | Description | Maturity | Install | Disruption | Dependencies |
 |---------|-------------|----------|---------|---------|--------------|
+| CodeRabbit E2E New GA Feature | Temporary CodeRabbit label-classification test. DO NOT MERGE. | GA | always | - | - |
 | Incident Detection | OpenShift Incident Detection groups related cluster alerts into a single, cohesive timeline to eliminate alert fatigue and speed up troubleshooting. | GA | always | - | Cluster Observability Operator |
 | Load-Aware Descheduler | Load-aware VM balancing based on CPU/memory utilization and pressure stall metrics | GA | always | reboot possible | Kube Descheduler Operator |
 | Observability Enhancements | Enhanced observability with additional Prometheus alerting rules and advanced Perses dashboards in the OpenShift console | GA | always | - | Cluster Observability Operator |
