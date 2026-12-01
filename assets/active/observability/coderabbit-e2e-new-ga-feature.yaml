@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coderabbit-e2e-new-ga-feature
+  namespace: openshift-cnv
+data:
+  purpose: "CodeRabbit E2E new GA feature test; DO NOT MERGE"

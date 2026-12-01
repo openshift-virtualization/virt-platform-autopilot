@@ -5,6 +5,16 @@
   },
   "features": [
     {
+      "id": "coderabbit-e2e-new-ga-feature",
+      "name": "CodeRabbit E2E New GA Feature",
+      "description": "Temporary CodeRabbit label-classification test. DO NOT MERGE.",
+      "maturity": "GA",
+      "install": "always",
+      "assets": [
+        "coderabbit-e2e-new-ga-feature"
+      ]
+    },
+    {
       "id": "incident-detection",
       "name": "Incident Detection",
       "description": "OpenShift Incident Detection groups related cluster alerts into a single, cohesive timeline to eliminate alert fatigue and speed up troubleshooting.",
