@@ -1,4 +1,5 @@
 {{- if or .Hardware.PCIDevicesPresent .Hardware.GPUPresent }}
+# CodeRabbit E2E test: harmless existing non-GA MachineConfig change. DO NOT MERGE.
 apiVersion: machineconfiguration.openshift.io/v1
 kind: MachineConfig
 metadata:
