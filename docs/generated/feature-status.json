@@ -207,6 +207,29 @@
       }
     },
     {
+      "id": "coderabbit-e2e-new-non-ga-machineconfig-feature",
+      "name": "CodeRabbit E2E New Non-GA MachineConfig Feature",
+      "description": "Temporary CodeRabbit MachineConfig label-classification test. DO NOT MERGE.",
+      "maturity": "DP",
+      "install": "opt-in",
+      "opt_in": "platform.kubevirt.io/enable-coderabbit-e2e-non-ga-machineconfig=true",
+      "assets": [
+        "coderabbit-e2e-non-ga-machineconfig"
+      ],
+      "enablement": [
+        {
+          "id": "coderabbit-e2e-non-ga-machineconfig",
+          "label": "Enable CodeRabbit E2E non-GA MachineConfig feature",
+          "annotation": "platform.kubevirt.io/enable-coderabbit-e2e-non-ga-machineconfig",
+          "value": "true"
+        }
+      ],
+      "rollout": {
+        "expected_disruption": "nodeRebootPossible",
+        "coverage": "none"
+      }
+    },
+    {
       "id": "file-based-swap-provisioning",
       "name": "File-based Swap Provisioning",
       "description": "Optional cheaper alternative to a dedicated swap partition; provisions file-backed swap sized to each worker's memory overcommitment, skipped on workers that have the dedicated partition. Swap activation remains managed by Swap Enablement",
