@@ -255,6 +255,10 @@ lint-metrics: ## Lint Prometheus metric naming conventions with prom-metrics-lin
 lint-assets: ## Check for prohibited KubeletConfig usage in assets
 	@hack/lint-no-kubeletconfig.sh
 
+.PHONY: lint-coderabbit
+lint-coderabbit: ## Validate .coderabbit.yaml schema and referenced PR labels
+	@python3 scripts/check-coderabbit-config.py
+
 ##@ Local Development (Kind)
 
 CLUSTER_NAME ?= virt-platform-autopilot
