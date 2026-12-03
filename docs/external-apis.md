@@ -37,10 +37,13 @@ omitted is therefore not automatically GA; a single `opt-in` asset makes it DP.
 itself. Never use it to classify an individual asset or feature.
 
 A change that moves an existing feature between these states is a graduation;
-introducing or removing a feature is not, because no transition occurred. The
-`Release Type` field on the feature's Jira epic must match: `Dev Preview` for
-DP, `Tech Preview` for TP, `GA` for GA. Nothing enforces this automatically;
-it is reconciled by hand when a graduation lands.
+introducing or removing a feature is not, because no transition occurred. A
+new GA feature still needs release-process review. The `Release Type` field on
+the feature's Jira Epic must match: `Dev Preview` for DP, `Tech Preview` for
+TP, `GA` for GA. CodeRabbit performs an advisory comparison only when the Epic
+and field are publicly readable. A cited child issue is resolved only through
+its explicitly shown public parent/Epic relationship; manual approval remains
+authoritative.
 
 ## APIs reviewed most often
 

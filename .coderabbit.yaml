@@ -92,6 +92,24 @@ reviews:
         When a transition is present, remind the author that the Release Type
         field on the corresponding Jira epic must match: Dev Preview for DP,
         Tech Preview for TP, GA for GA.
+
+        For a maturity transition or a newly introduced GA feature that cites a
+        CNV-<number>, attempt to read only the public Jira page at
+        https://redhat.atlassian.net/browse/CNV-<number>. Use it directly only
+        when it is an Epic; otherwise, follow only its explicitly shown public
+        parent or Epic relationship to resolve the Epic. Compare that Epic's
+        explicitly visible Release Type with the derived post-change maturity:
+        Dev Preview for DP, Tech Preview for TP, and GA for GA. State a mismatch
+        only when both values are explicit. If the page, hierarchy, Epic, or
+        Release Type is unavailable or ambiguous, state that public verification
+        was not possible. Never infer an Epic or its Release Type from ticket
+        keys, titles, text, or generic issue links.
+
+        When more than one feature requires a comparison, use one aggregate
+        outcome: release-type-mismatch when any comparison explicitly differs;
+        otherwise release-type-unverified when any comparison cannot be
+        established; otherwise release-type-verified only when every comparison
+        explicitly matches. Do not report competing aggregate outcomes.
     metadata:
       labels:
         mode: apply
@@ -145,13 +163,12 @@ reviews:
               asset changes. It may coexist with either asset-maturity label.
           - label: "missing-jira-ref"
             instructions: >-
-              Apply only when the graduation label applies to this PR and
-              neither the PR title, the PR description, nor any commit message
-              contains a Red Hat Jira key matching CNV-<number>. A graduating
-              PR must cite the Jira issue so the Release Type field on its epic
-              can be reconciled with the new maturity. Never apply to a PR that
-              does not change the derived maturity of a feature, and never
-              apply to PRs authored by bots or labeled automated.
+              Apply when the PR changes the derived maturity of an existing
+              feature or introduces a new GA feature, and neither the PR title,
+              the PR description, nor any commit message contains a Red Hat
+              Jira key matching CNV-<number>. These changes require a Jira
+              reference so the Epic Release Type can be checked. Never apply to
+              PRs authored by bots or labeled automated.
           - label: "graduation"
             instructions: >-
               Apply when the PR changes the derived maturity of any feature in
@@ -167,6 +184,71 @@ reviews:
               needs reconciling. Do not apply for
               regenerated docs/generated/feature-status.json alone or for
               framework.maturity.
+          - label: "graduation-to-ga"
+            instructions: >-
+              Apply when an existing feature's derived maturity changes from DP
+              or TP to GA. Use the same pre-change and post-change derivation
+              as the graduation label. Do not apply to a newly introduced GA
+              feature.
+          - label: "graduation-from-ga"
+            instructions: >-
+              Apply when an existing feature's derived maturity changes from GA
+              to DP or TP. Use the same pre-change and post-change derivation
+              as the graduation label. Do not apply to a removed feature.
+          - label: "new-ga-feature"
+            instructions: >-
+              Apply when the post-change catalog introduces a feature that is
+              derived as GA: its maturity is omitted and every resolved asset
+              has install: always. Resolve feature membership through assets
+              and groups. Do not apply when only an asset is added to an
+              existing GA feature, or when a feature is promoted from DP or TP;
+              those are not new features.
+          - label: "release-type-mismatch"
+            instructions: >-
+              Apply only when this PR changes the derived maturity of an
+              existing feature or introduces a new GA feature, contains a
+              CNV-<number> reference, and the public Jira page at
+              https://redhat.atlassian.net/browse/CNV-<number> resolves to the
+              relevant Epic and explicitly shows a Release Type that differs
+              from the derived post-change maturity. Use the cited issue
+              directly only when it is an Epic; otherwise follow only its
+              explicitly shown public parent or Epic relationship. Expected
+              values are Dev Preview for DP, Tech Preview for TP, and GA for GA.
+              When multiple features require a comparison, apply if any
+              explicitly differs; it takes precedence over
+              release-type-unverified and release-type-verified. Never infer
+              hierarchy or a Release Type from ticket keys, titles, text, or
+              generic issue links.
+          - label: "release-type-unverified"
+            instructions: >-
+              Apply only when this PR changes the derived maturity of an
+              existing feature or introduces a new GA feature and contains a
+              CNV-<number> reference, but public verification at
+              https://redhat.atlassian.net/browse/CNV-<number> cannot
+              unambiguously establish the relevant Epic's explicit Release Type.
+              Use the cited issue directly only when it is an Epic; otherwise
+              follow only its explicitly shown public parent or Epic
+              relationship. This includes inaccessible pages, missing or
+              ambiguous hierarchy, non-Epic issues with no explicit Epic parent,
+              missing fields, and ambiguous values. When multiple features
+              require a comparison, apply only when none explicitly differs and
+              at least one cannot be established. It takes precedence over
+              release-type-verified. This is an advisory label, not evidence of
+              agreement or disagreement.
+          - label: "release-type-verified"
+            instructions: >-
+              Apply only when this PR changes the derived maturity of an
+              existing feature or introduces a new GA feature, contains a
+              CNV-<number> reference, and the public Jira page at
+              https://redhat.atlassian.net/browse/CNV-<number> resolves to the
+              relevant Epic and explicitly shows a Release Type matching the
+              derived post-change maturity: Dev Preview for DP, Tech Preview for
+              TP, and GA for GA. Use the cited issue directly only when it is an
+              Epic; otherwise follow only its explicitly shown public parent or
+              Epic relationship. Do not apply when any page, hierarchy, Epic, or
+              field is inaccessible or ambiguous. When multiple features require
+              a comparison, apply only when every comparison explicitly matches;
+              do not apply when any differs or cannot be established.
         mutually_exclusive_groups:
           asset-maturity:
             - "GA-assets"
@@ -175,3 +257,8 @@ reviews:
             - "low-risk"
             - "high-risk"
             - "standard-risk"
+          public-release-type-verification:
+            # Deterministic precedence: mismatch, then unverified, then verified.
+            - "release-type-mismatch"
+            - "release-type-unverified"
+            - "release-type-verified"
