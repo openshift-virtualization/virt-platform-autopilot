@@ -109,22 +109,15 @@ var _ = Describe("Prometheus Alert Rules", Ordered, func() {
 		Expect(warningGroup["name"]).To(Equal("virt-platform-autopilot.warning"))
 
 		warningRules := warningGroup["rules"].([]any)
-		Expect(warningRules).To(HaveLen(4), "warning group should have 4 alerts")
+		Expect(warningRules).To(HaveLen(3), "warning group should have 3 alerts")
 
 		// Verify thrashing alert
 		thrashingAlert := warningRules[0].(map[string]any)
 		Expect(thrashingAlert["alert"]).To(Equal("VirtPlatformAutopilotThrashingDetected"))
 		Expect(thrashingAlert["expr"]).To(ContainSubstring("kubevirt_autopilot_paused_resources > 0"))
 
-		// Verify dependency alert
-		dependencyAlert := warningRules[1].(map[string]any)
-		Expect(dependencyAlert["alert"]).To(Equal("VirtPlatformAutopilotDependencyMissing"))
-		Expect(dependencyAlert["expr"]).To(ContainSubstring("kubevirt_autopilot_missing_dependency == 1"))
-		Expect(dependencyAlert["expr"]).To(ContainSubstring("kubevirt_autopilot_dependency_opted_in == 1"))
-		Expect(dependencyAlert["for"]).To(Equal("5m"))
-
 		// Only the known logging storage configuration problem is actionable.
-		storageAlert := warningRules[2].(map[string]any)
+		storageAlert := warningRules[1].(map[string]any)
 		Expect(storageAlert["alert"]).To(Equal("VirtPlatformAutopilotLoggingStorageNotConfigured"))
 		Expect(storageAlert["expr"]).To(ContainSubstring(`asset="logging-lokistack", reason="configuration", code="NoDefaultStorageClass"`))
 		Expect(storageAlert["for"]).To(Equal("15m"))
@@ -134,17 +127,25 @@ var _ = Describe("Prometheus Alert Rules", Ordered, func() {
 		Expect(storageLabels["namespace"]).To(Equal("openshift-logging"))
 
 		// Verify tombstone alert
-		tombstoneAlert := warningRules[3].(map[string]any)
+		tombstoneAlert := warningRules[2].(map[string]any)
 		Expect(tombstoneAlert["alert"]).To(Equal("VirtPlatformAutopilotTombstoneStuck"))
 		Expect(tombstoneAlert["expr"]).To(ContainSubstring("kubevirt_autopilot_tombstone_status < 0"))
 		Expect(tombstoneAlert["for"]).To(Equal("30m"))
 
-		By("verifying informational staged MachineConfig alert group")
+		By("verifying informational alert group")
 		infoGroup := groups[2].(map[string]any)
 		Expect(infoGroup["name"]).To(Equal("virt-platform-autopilot.info"))
 		infoRules := infoGroup["rules"].([]any)
-		Expect(infoRules).To(HaveLen(1), "info group should have 1 alert")
-		stagedAlert := infoRules[0].(map[string]any)
+		Expect(infoRules).To(HaveLen(2), "info group should have 2 alerts")
+
+		dependencyAlert := infoRules[0].(map[string]any)
+		Expect(dependencyAlert["alert"]).To(Equal("VirtPlatformAutopilotDependencyMissing"))
+		Expect(dependencyAlert["expr"]).To(ContainSubstring("kubevirt_autopilot_missing_dependency == 1"))
+		Expect(dependencyAlert["expr"]).To(ContainSubstring("kubevirt_autopilot_dependency_opted_in == 1"))
+		Expect(dependencyAlert["for"]).To(Equal("5m"))
+		Expect(dependencyAlert["labels"].(map[string]any)["severity"]).To(Equal("info"))
+
+		stagedAlert := infoRules[1].(map[string]any)
 		Expect(stagedAlert["alert"]).To(Equal("VirtPlatformAutopilotMachineConfigUpdateStaged"))
 		Expect(stagedAlert["expr"]).To(ContainSubstring("kubevirt_autopilot_machineconfig_update_staged == 1"))
 		Expect(stagedAlert["for"]).To(Equal("5m"))
