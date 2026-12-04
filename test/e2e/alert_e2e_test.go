@@ -120,7 +120,7 @@ var _ = Describe("Prometheus Alert Tests", Ordered, ContinueOnFailure, func() {
 	}
 
 	Context("VirtPlatformAutopilotDependencyMissing", func() {
-		It("should fire warning alert when an optional CRD is absent", func() {
+		It("should fire informational alert when an optional CRD is absent", func() {
 			By("checking if any missing_dependency metric is already 1 with feature opted in")
 			missingDeps := getMissingOptedInDependenciesFromMetrics()
 			if len(missingDeps) == 0 {
@@ -141,7 +141,7 @@ var _ = Describe("Prometheus Alert Tests", Ordered, ContinueOnFailure, func() {
 				}, time.Minute, 10*time.Second).Should(BeTrue(),
 					fmt.Sprintf("VirtPlatformAutopilotDependencyMissing alert should fire for %s.%s", dep.Kind, dep.Group))
 
-				Expect(alertLabels).To(HaveKeyWithValue("severity", "warning"))
+				Expect(alertLabels).To(HaveKeyWithValue("severity", "info"))
 				Expect(alertLabels).To(HaveKeyWithValue("operator", "virt-platform-autopilot"))
 			}
 		})

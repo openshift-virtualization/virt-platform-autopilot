@@ -472,10 +472,11 @@ spec:
         spec:
           display:
             description: Optional CRDs that autopilot depends on, and whether the
-              feature requiring each one is enabled. Only "Missing, feature enabled"
-              is actionable - the associated assets are silently skipped, and it
-              raises VirtPlatformAutopilotDependencyMissing. A CRD that is missing
-              for a feature nobody enabled is expected and harmless.
+              feature requiring each one is enabled. "Missing, feature enabled"
+              raises the informational VirtPlatformAutopilotDependencyMissing alert:
+              ancillary operators are optional, so install the related operator to
+              enable the feature or ignore the alert. A CRD that is missing for a
+              feature nobody enabled is expected and harmless.
             name: Current CRD Dependencies
           plugin:
             kind: Table
@@ -594,9 +595,10 @@ spec:
         spec:
           display:
             description: Alerts currently firing for virt-platform-autopilot. Covers
-              VirtPlatformAutopilotSyncFailed (critical), VirtPlatformAutopilotThrashingDetected, VirtPlatformAutopilotDependencyMissing,
+              VirtPlatformAutopilotSyncFailed (critical), VirtPlatformAutopilotThrashingDetected
               and VirtPlatformAutopilotTombstoneStuck (warnings), plus the informational
-              VirtPlatformAutopilotMachineConfigUpdateStaged. Empty table means no active alerts.
+              VirtPlatformAutopilotDependencyMissing and VirtPlatformAutopilotMachineConfigUpdateStaged.
+              Empty table means no active alerts.
             name: Currently Firing Alerts
           plugin:
             kind: Table
