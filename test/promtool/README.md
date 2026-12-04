@@ -56,12 +56,14 @@ The tests validate:
    - ✅ Alert does NOT fire for low thrashing (< 5 events)
    - ✅ Alert does NOT fire when no thrashing occurs
 
-3. **VirtPlatformAutopilotDependencyMissing (Warning)**
+3. **VirtPlatformAutopilotDependencyMissing (Info)**
    - ✅ Alert fires after 5 minutes of missing_dependency == 1 joined with dependency_opted_in == 1
    - ✅ Alert does NOT fire for transient CRD absence (< 5min)
    - ✅ Alert does NOT fire when CRD is present (missing_dependency == 0)
    - ✅ Alert does NOT fire when the feature is not enabled (dependency_opted_in == 0)
    - ✅ Alert resolves when the user opts out while the CRD is still missing
+   - ✅ Missing ancillary operators are optional: administrators can install the
+     related operator to enable the feature or ignore the informational alert
 
 ## What promtool Tests
 
