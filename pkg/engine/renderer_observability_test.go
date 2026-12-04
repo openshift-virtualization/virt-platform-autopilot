@@ -131,3 +131,15 @@ func TestTroubleshootingPanelUIPlugin(t *testing.T) {
 		t.Errorf("spec.type = %q, want TroubleshootingPanel", pluginType)
 	}
 }
+
+func TestAutopilotDashboard(t *testing.T) {
+	assertAlwaysInstallNoConditions(t, "autopilot-dashboard")
+	rendered := renderObservabilityAsset(t, "autopilot-dashboard")
+
+	if rendered.GetKind() != "PersesDashboard" {
+		t.Errorf("Kind = %q, want PersesDashboard", rendered.GetKind())
+	}
+	if rendered.GetName() != "autopilot-asset-health" {
+		t.Errorf("Name = %q, want autopilot-asset-health", rendered.GetName())
+	}
+}

@@ -418,11 +418,11 @@ The autopilot exposes Prometheus metrics over HTTPS (mTLS) on port 8443 (`/metri
 ### Alerts
 
 Actionable alerts identify failures requiring administrator intervention.
-The staged MachineConfig alert is informational:
+The dependency and staged MachineConfig alerts are informational:
 
 - **VirtPlatformAutopilotSyncFailed**: Asset reconciliation failing repeatedly
 - **VirtPlatformAutopilotLoggingStorageNotConfigured**: The `logging-lokistack` asset cannot select an explicit, existing, or default StorageClass for fifteen minutes. Only the validated `NoDefaultStorageClass` configuration error triggers this alert; internal rendering and API read failures remain observable without triggering a configuration alert.
-- **VirtPlatformAutopilotDependencyMissing**: Required CRD or dependency not found
+- **VirtPlatformAutopilotDependencyMissing**: An enabled optional feature's CRD is not installed; the cluster remains functional and the feature is skipped until its dependency is available. Ancillary operators are optional, so administrators can install the related operator to enable the feature or ignore this informational alert.
 - **VirtPlatformAutopilotThrashingDetected**: Excessive reconciliation indicating configuration issue
 - **VirtPlatformAutopilotTombstoneStuck**: Tombstone deletion failing
 - **VirtPlatformAutopilotMachineConfigUpdateStaged**: An update is intentionally held for a matching pool rollout; no action is normally required.
