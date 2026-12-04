@@ -163,6 +163,7 @@ func installCRDAndWaitForOperatorRestart(relativePath, crdName string) {
 	installCRDFromFile(relativePath)
 	waitForCRDEstablished(crdName)
 	waitForOperatorRestart(prevCount)
+	waitForOperatorHealthy()
 }
 
 // removeCRDAndWaitForOperatorRestart removes a CRD and waits for the operator
@@ -173,6 +174,7 @@ func removeCRDAndWaitForOperatorRestart(crdName string) {
 	prevCount := getManagerRestartCount()
 	removeCRD(crdName)
 	waitForOperatorRestart(prevCount)
+	waitForOperatorHealthy()
 }
 
 // removeCRD deletes a CRD and waits for it to be fully removed.
