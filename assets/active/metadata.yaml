@@ -344,7 +344,7 @@ assets:
   # LokiStack size is dynamic based on cluster topology (pico/extra-small/medium).
   # Grouped under "logging" for selective allowlist activation.
   #
-  # Audit log collection is separately opt-in via:
+  # Audit log collection requires core logging and is opt-in via:
   #   platform.kubevirt.io/enable-audit-logging=true
   # When enabled, the ClusterLogForwarder adds an audit pipeline with production
   # filters that reduce volume by ~95% (drop non-complete stages, system users,
@@ -425,8 +425,8 @@ assets:
     component: ClusterRoleBinding
     reconcile_order: 2
     conditions:
-      - type: annotation
-        key: platform.kubevirt.io/enable-audit-logging
+      - type: annotation-all
+        keys: [platform.kubevirt.io/enable-logging, platform.kubevirt.io/enable-audit-logging]
         value: "true"
 
   - name: logging-collector
