@@ -416,10 +416,11 @@ The autopilot exposes Prometheus metrics over HTTPS (mTLS) on port 8443 (`/metri
 
 ### Alerts
 
-The autopilot fires alerts only when user intervention is required:
+Actionable alerts identify failures requiring administrator intervention.
+The dependency and staged MachineConfig alerts are informational:
 
 - **VirtPlatformAutopilotSyncFailed**: Asset reconciliation failing repeatedly
-- **VirtPlatformAutopilotDependencyMissing**: Required CRD or dependency not found
+- **VirtPlatformAutopilotDependencyMissing**: An enabled optional feature's CRD is not installed; the cluster remains functional and the feature is skipped until its dependency is available. Ancillary operators are optional, so administrators can install the related operator to enable the feature or ignore this informational alert.
 - **VirtPlatformAutopilotThrashingDetected**: Excessive reconciliation indicating configuration issue
 - **VirtPlatformAutopilotTombstoneStuck**: Tombstone deletion failing
 
