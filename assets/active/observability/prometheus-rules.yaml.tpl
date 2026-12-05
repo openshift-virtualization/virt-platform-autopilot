@@ -76,38 +76,6 @@ spec:
               platform.kubevirt.io/reconcile-paused="true"
             runbook_url: "{{ printf (.RunbookURLTemplate | default "https://kubevirt.io/monitoring/runbooks/%s") "VirtPlatformAutopilotThrashingDetected" }}"
 
-        - alert: VirtPlatformAutopilotDependencyMissing
-          # Soft dependency indicator: Optional CRD is missing for an enabled feature
-          # Both metrics are emitted together for the same GVK set, so the join
-          # cannot see one without the other. Opt-in state is a value rather than
-          # a label because it toggles at runtime.
-          # Related platform features will not be configured until CRD is installed
-          # This is a warning, not critical - cluster is functional but feature-incomplete
-          expr: |
-            kubevirt_autopilot_missing_dependency == 1
-              and on(group, version, kind)
-                kubevirt_autopilot_dependency_opted_in == 1
-          for: 5m
-          labels:
-            severity: warning
-            operator: virt-platform-autopilot
-            kubernetes_operator_part_of: kubevirt
-            kubernetes_operator_component: autopilot
-            operator_health_impact: none
-          annotations:
-            summary: "Missing optional CRD: {{`{{ $labels.kind }}.{{ $labels.version }}.{{ $labels.group }}`}}"
-            description: |-
-              virt-platform-autopilot detected that the optional CRD
-              {{`{{ $labels.kind }}.{{ $labels.version }}.{{ $labels.group }}`}} is missing
-              from the cluster.
-
-              Related platform features (e.g., LoadAware Scheduling, Node Health Checks)
-              will not be configured until this CRD is installed.
-
-              If the related operator is not installed intentionally, you can silence
-              this alert or opt-out via platform.kubevirt.io/mode: unmanaged annotation.
-            runbook_url: "{{ printf (.RunbookURLTemplate | default "https://kubevirt.io/monitoring/runbooks/%s") "VirtPlatformAutopilotDependencyMissing" }}"
-
         - alert: VirtPlatformAutopilotTombstoneStuck
           # Tombstone cleanup indicator: Tombstone deletion failed or skipped
           # Expr: kubevirt_autopilot_tombstone_status < 0
@@ -143,6 +111,39 @@ spec:
     - name: virt-platform-autopilot.info
       interval: 30s
       rules:
+        - alert: VirtPlatformAutopilotDependencyMissing
+          # Soft dependency indicator: Optional CRD is missing for an enabled feature.
+          # The cluster remains functional; only the dependent optional feature is
+          # skipped until its CRD is installed, so this is informational rather than
+          # an actionable warning.
+          # Both metrics are emitted together for the same GVK set, so the join
+          # cannot see one without the other. Opt-in state is a value rather than
+          # a label because it toggles at runtime.
+          expr: |
+            kubevirt_autopilot_missing_dependency == 1
+              and on(group, version, kind)
+                kubevirt_autopilot_dependency_opted_in == 1
+          for: 5m
+          labels:
+            severity: info
+            operator: virt-platform-autopilot
+            kubernetes_operator_part_of: kubevirt
+            kubernetes_operator_component: autopilot
+            operator_health_impact: none
+          annotations:
+            summary: "Missing optional CRD: {{`{{ $labels.kind }}.{{ $labels.version }}.{{ $labels.group }}`}}"
+            description: |-
+              virt-platform-autopilot detected that the optional CRD
+              {{`{{ $labels.kind }}.{{ $labels.version }}.{{ $labels.group }}`}} is missing
+              from the cluster.
+
+              Related platform features (e.g., LoadAware Scheduling, Node Health Checks)
+              will not be configured until this CRD is installed.
+
+              Ancillary operators are optional. Install the related operator if you
+              want this feature, or ignore this informational alert if you do not.
+            runbook_url: "{{ printf (.RunbookURLTemplate | default "https://kubevirt.io/monitoring/runbooks/%s") "VirtPlatformAutopilotDependencyMissing" }}"
+
         - alert: VirtPlatformAutopilotMachineConfigUpdateStaged
           # Informational only: a staged update is intentional and will be
           # applied when a matching MCP next begins its rollout.

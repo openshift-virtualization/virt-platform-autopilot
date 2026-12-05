@@ -85,7 +85,7 @@ tests:
               namespace: openshift-operators
 
   # ============================================================================
-  # Test: VirtPlatformAutopilotDependencyMissing - Warning Alert
+  # Test: VirtPlatformAutopilotDependencyMissing - Informational Alert
   # Tests the "for: 5m" duration works correctly
   # ============================================================================
 
@@ -116,7 +116,7 @@ tests:
         alertname: VirtPlatformAutopilotDependencyMissing
         exp_alerts:
           - exp_labels:
-              severity: warning
+              severity: info
               operator: virt-platform-autopilot
               group: remediation.medik8s.io
               version: v1alpha1
@@ -159,7 +159,7 @@ tests:
         alertname: VirtPlatformAutopilotDependencyMissing
         exp_alerts:
           - exp_labels:
-              severity: warning
+              severity: info
               operator_health_impact: none
               kubernetes_operator_part_of: kubevirt
               kubernetes_operator_component: autopilot
