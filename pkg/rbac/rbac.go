@@ -609,29 +609,47 @@ func generateDynamicRules(resources []Resource) []Rule {
 	for _, res := range resources {
 		group, _, resource := parseGVK(res.APIVersion, res.Kind)
 		if sensitiveKinds[res.Kind] {
-			if sensitiveGrouped[group] == nil {
-				sensitiveGrouped[group] = make(map[string]*sensitiveResourceInfo)
-			}
-			if sensitiveGrouped[group][resource] == nil {
-				sensitiveGrouped[group][resource] = &sensitiveResourceInfo{names: make(map[string]bool)}
-			}
-			if res.Name != "" {
-				sensitiveGrouped[group][resource].names[res.Name] = true
-			}
-			if res.NeedsDelete {
-				sensitiveGrouped[group][resource].needsDelete = true
-			}
-		} else {
-			if normalGrouped[group] == nil {
-				normalGrouped[group] = &normalGroupInfo{resources: make(map[string]bool)}
-			}
-			normalGrouped[group].resources[resource] = true
-			if res.NeedsDelete {
-				normalGrouped[group].needsDelete = true
-			}
+			addSensitiveResource(sensitiveGrouped, group, resource, res)
+			continue
 		}
+		addNormalResource(normalGrouped, group, resource, res.NeedsDelete)
 	}
 
+	return buildDynamicRules(normalGrouped, sensitiveGrouped)
+}
+
+func addNormalResource(grouped map[string]*normalGroupInfo, group, resource string, needsDelete bool) {
+	info := grouped[group]
+	if info == nil {
+		info = &normalGroupInfo{resources: make(map[string]bool)}
+		grouped[group] = info
+	}
+	info.resources[resource] = true
+	if needsDelete {
+		info.needsDelete = true
+	}
+}
+
+func addSensitiveResource(grouped map[string]map[string]*sensitiveResourceInfo, group, resource string, res Resource) {
+	resourceMap := grouped[group]
+	if resourceMap == nil {
+		resourceMap = make(map[string]*sensitiveResourceInfo)
+		grouped[group] = resourceMap
+	}
+	info := resourceMap[resource]
+	if info == nil {
+		info = &sensitiveResourceInfo{names: make(map[string]bool)}
+		resourceMap[resource] = info
+	}
+	if res.Name != "" {
+		info.names[res.Name] = true
+	}
+	if res.NeedsDelete {
+		info.needsDelete = true
+	}
+}
+
+func buildDynamicRules(normalGrouped map[string]*normalGroupInfo, sensitiveGrouped map[string]map[string]*sensitiveResourceInfo) []Rule {
 	allGroups := make(map[string]bool)
 	for g := range normalGrouped {
 		allGroups[g] = true
@@ -639,10 +657,9 @@ func generateDynamicRules(resources []Resource) []Rule {
 	for g := range sensitiveGrouped {
 		allGroups[g] = true
 	}
-	sortedGroups := sortedKeys(allGroups)
 
 	var rules []Rule
-	for _, group := range sortedGroups {
+	for _, group := range sortedKeys(allGroups) {
 		if info, ok := normalGrouped[group]; ok {
 			rules = append(rules, Rule{
 				APIGroups: []string{group},
