@@ -17,6 +17,7 @@ limitations under the License.
 package observability
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -137,12 +138,7 @@ func verifyLabelsMatch(t *testing.T, expected, actual []string) {
 
 // contains checks if a slice contains a string
 func contains(slice []string, item string) bool {
-	for _, s := range slice {
-		if s == item {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(slice, item)
 }
 
 // Setup functions for each metric type
@@ -243,13 +239,7 @@ func TestCustomizationTypes(t *testing.T) {
 
 		// Verify type is one of the expected values
 		custType := labels["type"]
-		validType := false
-		for _, validValue := range types {
-			if custType == validValue {
-				validType = true
-				break
-			}
-		}
+		validType := slices.Contains(types, custType)
 		if !validType {
 			t.Errorf("unexpected customization type %q, expected one of %v", custType, types)
 		}

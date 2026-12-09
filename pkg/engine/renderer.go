@@ -21,6 +21,7 @@ import (
 	"compress/gzip"
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"text/template"
@@ -430,20 +431,16 @@ func dig(keys ...any) any {
 func has(needle any, haystack any) bool {
 	switch h := haystack.(type) {
 	case []any:
-		for _, item := range h {
-			if item == needle {
-				return true
-			}
+		if slices.Contains(h, needle) {
+			return true
 		}
 	case []string:
 		needleStr, ok := needle.(string)
 		if !ok {
 			return false
 		}
-		for _, item := range h {
-			if item == needleStr {
-				return true
-			}
+		if slices.Contains(h, needleStr) {
+			return true
 		}
 	}
 	return false
@@ -492,13 +489,7 @@ func (r *Renderer) crdHasEnumFunc() func(string, string, string) bool {
 		}
 
 		// Check if value is in enums
-		for _, enum := range enums {
-			if enum == value {
-				return true
-			}
-		}
-
-		return false
+		return slices.Contains(enums, value)
 	}
 }
 
@@ -707,10 +698,8 @@ func profileSupportsRWXFilesystem(obj map[string]any) bool {
 			continue
 		}
 		modes, _, _ := unstructured.NestedStringSlice(s, "accessModes")
-		for _, mode := range modes {
-			if mode == "ReadWriteMany" {
-				return true
-			}
+		if slices.Contains(modes, "ReadWriteMany") {
+			return true
 		}
 	}
 	return false

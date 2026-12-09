@@ -21,7 +21,6 @@ import (
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -43,7 +42,7 @@ import (
 // matter which watched object triggered it; collapsing every event onto one key
 // lets the workqueue dedupe bursts (e.g. a CA rotation touching the ConfigMap).
 var metricsTLSRequest = reconcile.Request{
-	NamespacedName: types.NamespacedName{Name: "metrics-tls"},
+	Name: "metrics-tls",
 }
 
 // MetricsTLSReconciler keeps the metrics endpoint's mTLS state fresh by watching

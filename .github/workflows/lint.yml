@@ -58,6 +58,15 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Run go fix
+        run: |
+          make fix
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::go fix produced changes. Please run 'make fix' locally and commit the changes."
+            git diff
+            exit 1
+          fi
+
       - name: Run go fmt
         run: |
           make fmt

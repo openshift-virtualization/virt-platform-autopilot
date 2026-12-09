@@ -225,7 +225,7 @@ func TransitiveRules(fsys fs.FS) ([]Rule, error) {
 // collectRoleRules appends policy rules from any ClusterRole or Role documents
 // found in the given YAML content (supports multi-doc files).
 func collectRoleRules(content []byte, rules *[]policyRule) {
-	for _, docStr := range strings.Split(string(content), "\n---\n") {
+	for docStr := range strings.SplitSeq(string(content), "\n---\n") {
 		docStr = strings.TrimSpace(docStr)
 		if docStr == "" {
 			continue
@@ -471,7 +471,7 @@ func upgradeNeedsDelete(resources *[]Resource, apiVersion, kind, name string) {
 // For sensitive kinds (SCCs, ClusterRoles, ClusterRoleBindings), each distinct named
 // resource gets its own entry so that dynamic rules can be scoped with resourceNames.
 func processAssetFile(content []byte, seen map[string]bool, resources *[]Resource, needsDelete bool) {
-	for _, docStr := range strings.Split(string(content), "\n---\n") {
+	for docStr := range strings.SplitSeq(string(content), "\n---\n") {
 		docStr = strings.TrimSpace(docStr)
 		if docStr == "" {
 			continue

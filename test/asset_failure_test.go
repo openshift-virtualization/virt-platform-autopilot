@@ -202,7 +202,7 @@ var _ = Describe("Asset Failure Handling", func() {
 
 		It("should succeed when all assets are valid", func() {
 			// Create 3 valid ConfigMaps
-			for i := 0; i < 3; i++ {
+			for i := range 3 {
 				cm := &unstructured.Unstructured{
 					Object: map[string]any{
 						"apiVersion": "v1",
@@ -224,7 +224,7 @@ var _ = Describe("Asset Failure Handling", func() {
 			}
 
 			By("verifying all assets were created")
-			for i := 0; i < 3; i++ {
+			for i := range 3 {
 				cm := &unstructured.Unstructured{}
 				cm.SetAPIVersion("v1")
 				cm.SetKind("ConfigMap")

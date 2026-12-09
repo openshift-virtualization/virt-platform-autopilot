@@ -23,7 +23,6 @@ import (
 	"testing"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
-	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -49,7 +48,7 @@ func TestInactiveAutopilotResetsRenderFailures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = reconciler.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: hco.GetName(), Namespace: hco.GetNamespace()}})
+			_, err = reconciler.Reconcile(context.Background(), ctrl.Request{Name: hco.GetName(), Namespace: hco.GetNamespace()})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -80,7 +79,7 @@ func TestEarlyExitPreservesRenderFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = reconciler.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: hco.GetName(), Namespace: hco.GetNamespace()}})
+	_, err = reconciler.Reconcile(context.Background(), ctrl.Request{Name: hco.GetName(), Namespace: hco.GetNamespace()})
 	if err == nil {
 		t.Fatal("HCO read failure must fail reconciliation")
 	}

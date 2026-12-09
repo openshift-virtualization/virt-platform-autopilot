@@ -14,7 +14,6 @@ import (
 
 	configv1 "github.com/openshift/api/config/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -40,8 +39,8 @@ func TestMetricsTLSReconcilerNotifiesAfterProfileRefresh(t *testing.T) {
 	apiServer.SetGroupVersionKind(tlsprofile.APIServerGVK)
 	apiServer.SetName("cluster")
 	clientCA := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{Namespace: metricstls.ClientCAConfigMapNamespace, Name: metricstls.ClientCAConfigMapName},
-		Data:       map[string]string{metricstls.ClientCAConfigMapKey: testCAPEM(t)},
+		Namespace: metricstls.ClientCAConfigMapNamespace, Name: metricstls.ClientCAConfigMapName,
+		Data: map[string]string{metricstls.ClientCAConfigMapKey: testCAPEM(t)},
 	}
 	client := fake.NewClientBuilder().WithScheme(scheme).WithRuntimeObjects(apiServer, clientCA).Build()
 	events := make(chan event.GenericEvent, 1)

@@ -282,7 +282,7 @@ func TestNamespaceNotFoundDoesNotConsumeTokens(t *testing.T) {
 
 	// 10 calls far exceeds the bucket capacity of 3.
 	// Pre-Step 6 must short-circuit every call before any token is touched.
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		applied, err := p.ReconcileAsset(context.Background(), assetMeta, renderCtx)
 		if err != nil {
 			t.Fatalf("call %d: got error %v; namespace-not-found must be a free soft skip, not an error", i+1, err)
@@ -338,7 +338,7 @@ func TestThrashingEventEmittedOnlyOnce(t *testing.T) {
 	p.SetEventRecorder(util.NewEventRecorder(rec))
 
 	totalCalls := throttling.ThrashingThreshold + 5
-	for i := 0; i < totalCalls; i++ {
+	for range totalCalls {
 		//nolint:errcheck // only the event count matters here
 		p.ReconcileAsset(context.Background(), assetMeta, renderCtx)
 	}
@@ -394,7 +394,7 @@ func TestThrashingStateResetOnPauseAnnotationRemoval(t *testing.T) {
 
 	// Drive the patcher until it sets the pause annotation.
 	// Call 1 consumes the token; calls 2, 3, 4 are throttled and hit the threshold.
-	for i := 0; i < throttling.ThrashingThreshold+1; i++ {
+	for range throttling.ThrashingThreshold + 1 {
 		//nolint:errcheck // we only care about side-effects here
 		p.ReconcileAsset(context.Background(), assetMeta, renderCtx)
 	}

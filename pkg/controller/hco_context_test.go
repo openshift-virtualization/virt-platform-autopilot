@@ -25,7 +25,6 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -44,10 +43,8 @@ func TestHasPCIDevices(t *testing.T) {
 		{
 			name: "has PCI device label",
 			node: &corev1.Node{
-				ObjectMeta: metav1.ObjectMeta{
-					Labels: map[string]string{
-						"feature.node.kubernetes.io/pci-present": "true",
-					},
+				Labels: map[string]string{
+					"feature.node.kubernetes.io/pci-present": "true",
 				},
 			},
 			want: true,
@@ -116,10 +113,8 @@ func TestHasNUMATopology(t *testing.T) {
 		{
 			name: "has CPU multithreading label",
 			node: &corev1.Node{
-				ObjectMeta: metav1.ObjectMeta{
-					Labels: map[string]string{
-						"feature.node.kubernetes.io/cpu-hardware_multithreading": "true",
-					},
+				Labels: map[string]string{
+					"feature.node.kubernetes.io/cpu-hardware_multithreading": "true",
 				},
 			},
 			want: true,
@@ -127,10 +122,8 @@ func TestHasNUMATopology(t *testing.T) {
 		{
 			name: "has topology manager annotation",
 			node: &corev1.Node{
-				ObjectMeta: metav1.ObjectMeta{
-					Annotations: map[string]string{
-						"kubevirt.io/topology-manager-policy": "single-numa-node",
-					},
+				Annotations: map[string]string{
+					"kubevirt.io/topology-manager-policy": "single-numa-node",
 				},
 			},
 			want: true,
@@ -138,10 +131,8 @@ func TestHasNUMATopology(t *testing.T) {
 		{
 			name: "empty topology manager annotation",
 			node: &corev1.Node{
-				ObjectMeta: metav1.ObjectMeta{
-					Annotations: map[string]string{
-						"kubevirt.io/topology-manager-policy": "",
-					},
+				Annotations: map[string]string{
+					"kubevirt.io/topology-manager-policy": "",
 				},
 			},
 			want: false,
@@ -172,10 +163,8 @@ func TestHasVFIOCapability(t *testing.T) {
 		{
 			name: "IOMMU enabled",
 			node: &corev1.Node{
-				ObjectMeta: metav1.ObjectMeta{
-					Labels: map[string]string{
-						"feature.node.kubernetes.io/iommu-enabled": "true",
-					},
+				Labels: map[string]string{
+					"feature.node.kubernetes.io/iommu-enabled": "true",
 				},
 			},
 			want: true,
@@ -183,10 +172,8 @@ func TestHasVFIOCapability(t *testing.T) {
 		{
 			name: "IOMMU explicitly disabled",
 			node: &corev1.Node{
-				ObjectMeta: metav1.ObjectMeta{
-					Labels: map[string]string{
-						"feature.node.kubernetes.io/iommu-enabled": "false",
-					},
+				Labels: map[string]string{
+					"feature.node.kubernetes.io/iommu-enabled": "false",
 				},
 			},
 			want: false,
@@ -217,10 +204,8 @@ func TestHasUSBDevices(t *testing.T) {
 		{
 			name: "has USB present label",
 			node: &corev1.Node{
-				ObjectMeta: metav1.ObjectMeta{
-					Labels: map[string]string{
-						"feature.node.kubernetes.io/usb-present": "true",
-					},
+				Labels: map[string]string{
+					"feature.node.kubernetes.io/usb-present": "true",
 				},
 			},
 			want: true,
@@ -325,23 +310,23 @@ func TestHasMasterRole(t *testing.T) {
 	}{
 		{
 			name: "has master label",
-			node: &corev1.Node{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{
+			node: &corev1.Node{Labels: map[string]string{
 				"node-role.kubernetes.io/master": "",
-			}}},
+			}},
 			want: true,
 		},
 		{
 			name: "has control-plane label",
-			node: &corev1.Node{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{
+			node: &corev1.Node{Labels: map[string]string{
 				"node-role.kubernetes.io/control-plane": "",
-			}}},
+			}},
 			want: true,
 		},
 		{
 			name: "worker only",
-			node: &corev1.Node{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{
+			node: &corev1.Node{Labels: map[string]string{
 				"node-role.kubernetes.io/worker": "",
-			}}},
+			}},
 			want: false,
 		},
 		{name: "no labels", node: &corev1.Node{}, want: false},
@@ -363,16 +348,16 @@ func TestHasWorkerRole(t *testing.T) {
 	}{
 		{
 			name: "has worker label",
-			node: &corev1.Node{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{
+			node: &corev1.Node{Labels: map[string]string{
 				"node-role.kubernetes.io/worker": "",
-			}}},
+			}},
 			want: true,
 		},
 		{
 			name: "master only",
-			node: &corev1.Node{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{
+			node: &corev1.Node{Labels: map[string]string{
 				"node-role.kubernetes.io/master": "",
-			}}},
+			}},
 			want: false,
 		},
 		{name: "no labels", node: &corev1.Node{}, want: false},
@@ -389,22 +374,22 @@ func TestHasWorkerRole(t *testing.T) {
 // node builders for topology tests
 
 func masterWorkerNode(name string) corev1.Node {
-	return corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: name, Labels: map[string]string{
+	return corev1.Node{Name: name, Labels: map[string]string{
 		"node-role.kubernetes.io/master": "",
 		"node-role.kubernetes.io/worker": "",
-	}}}
+	}}
 }
 
 func masterOnlyNode(name string) corev1.Node {
-	return corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: name, Labels: map[string]string{
+	return corev1.Node{Name: name, Labels: map[string]string{
 		"node-role.kubernetes.io/master": "",
-	}}}
+	}}
 }
 
 func workerOnlyNode(name string) corev1.Node {
-	return corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: name, Labels: map[string]string{
+	return corev1.Node{Name: name, Labels: map[string]string{
 		"node-role.kubernetes.io/worker": "",
-	}}}
+	}}
 }
 
 func infraCR(cpTopology, platformType string) *unstructured.Unstructured {
@@ -596,7 +581,6 @@ func TestDetectTopology_CloudProviders(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		tt := tt
 		t.Run(tt.platformType, func(t *testing.T) {
 			topo, err := fakeBuilderWith(infraCR("HighlyAvailable", tt.platformType)).
 				detectTopology(context.Background(), nil)
@@ -666,11 +650,9 @@ func TestRenderContextBuilder_Build(t *testing.T) {
 		_ = corev1.AddToScheme(scheme)
 
 		node := &corev1.Node{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "test-node",
-				Labels: map[string]string{
-					"feature.node.kubernetes.io/pci-present": "true",
-				},
+			Name: "test-node",
+			Labels: map[string]string{
+				"feature.node.kubernetes.io/pci-present": "true",
 			},
 			Status: corev1.NodeStatus{
 				Capacity: corev1.ResourceList{

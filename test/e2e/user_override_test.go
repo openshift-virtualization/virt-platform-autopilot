@@ -175,7 +175,6 @@ var _ = Describe("User Override E2E Tests: ", Ordered, ContinueOnFailure, func()
 
 		It("should apply the patch to all patchable assets", func() {
 			for _, asset := range patchableAssets {
-				asset := asset
 				if asset.Override.JSONPointer != "" {
 					Eventually(pollResourceField(asset, func(obj *unstructured.Unstructured) string {
 						return readOverrideFieldValue(obj, asset)
@@ -206,7 +205,6 @@ var _ = Describe("User Override E2E Tests: ", Ordered, ContinueOnFailure, func()
 
 			By("verifying the operator corrects the drift back to the patched value")
 			for _, asset := range patchableAssets {
-				asset := asset
 				if asset.Override.JSONPointer != "" {
 					Eventually(pollResourceField(asset, func(obj *unstructured.Unstructured) string {
 						return readOverrideFieldValue(obj, asset)
@@ -223,7 +221,6 @@ var _ = Describe("User Override E2E Tests: ", Ordered, ContinueOnFailure, func()
 
 			By("verifying compliance_status stays at 1 (synced)")
 			for _, asset := range patchableAssets {
-				asset := asset
 				Eventually(func() float64 {
 					return captureAssetMetrics(asset.GVK.Kind, asset.Name, asset.Namespace).ComplianceStatus
 				}, timeout, interval).Should(Equal(1.0),
@@ -240,7 +237,6 @@ var _ = Describe("User Override E2E Tests: ", Ordered, ContinueOnFailure, func()
 
 			By("verifying operator restores original values after patch annotation removal")
 			for _, asset := range patchableAssets {
-				asset := asset
 				if asset.Override.JSONPointer != "" {
 					Eventually(pollResourceField(asset, func(obj *unstructured.Unstructured) string {
 						return readOverrideFieldValue(obj, asset)
@@ -257,7 +253,6 @@ var _ = Describe("User Override E2E Tests: ", Ordered, ContinueOnFailure, func()
 
 			By("verifying customization_info{type=patch} is cleared after annotation removal")
 			for _, asset := range patchableAssets {
-				asset := asset
 				Eventually(func() float64 {
 					return findCustomizationMetric(asset.GVK.Kind, asset.Name, asset.Namespace, "patch")
 				}, timeout, interval).Should(BeNumerically("<=", 0),
@@ -342,7 +337,6 @@ var _ = Describe("User Override E2E Tests: ", Ordered, ContinueOnFailure, func()
 		}
 
 		for _, tc := range forbiddenCases {
-			tc := tc
 			It(fmt.Sprintf("should reject patch targeting %s", tc.description), func() {
 				if len(patchableAssets) == 0 {
 					Skip("no patchable assets available")
@@ -518,7 +512,6 @@ var _ = Describe("User Override E2E Tests: ", Ordered, ContinueOnFailure, func()
 
 			By("verifying operator restores the field via SSA (no longer the tampered value)")
 			for _, asset := range ignoreFieldAssets {
-				asset := asset
 				Eventually(pollResourceField(asset, func(obj *unstructured.Unstructured) string {
 					return readOverrideFieldValue(obj, asset)
 				}), timeout, interval).ShouldNot(Equal(asset.Override.Values[1]),
@@ -536,7 +529,6 @@ var _ = Describe("User Override E2E Tests: ", Ordered, ContinueOnFailure, func()
 
 			By("verifying customization_info{type=ignore} is cleared after annotation removal")
 			for _, asset := range ignoreFieldAssets {
-				asset := asset
 				Eventually(func() float64 {
 					return findCustomizationMetric(asset.GVK.Kind, asset.Name, asset.Namespace, "ignore")
 				}, timeout, interval).Should(BeNumerically("<=", 0),
@@ -675,7 +667,6 @@ var _ = Describe("User Override E2E Tests: ", Ordered, ContinueOnFailure, func()
 
 		It("should clear compliance_status while unmanaged", func() {
 			for _, asset := range assetsUnderTestAvailable {
-				asset := asset
 				Eventually(func() float64 {
 					return captureAssetMetrics(asset.GVK.Kind, asset.Name, asset.Namespace).ComplianceStatus
 				}, timeout, interval).Should(Equal(-1.0),
@@ -695,7 +686,6 @@ var _ = Describe("User Override E2E Tests: ", Ordered, ContinueOnFailure, func()
 
 			By("verifying operator restores tampered fields via SSA")
 			for _, asset := range assetsUnderTestAvailable {
-				asset := asset
 				if asset.Override.JSONPointer != "" {
 					Eventually(pollResourceField(asset, func(obj *unstructured.Unstructured) string {
 						return readOverrideFieldValue(obj, asset)
@@ -713,7 +703,6 @@ var _ = Describe("User Override E2E Tests: ", Ordered, ContinueOnFailure, func()
 
 			By("verifying customization_info{type=unmanaged} is cleared after annotation removal")
 			for _, asset := range assetsUnderTestAvailable {
-				asset := asset
 				Eventually(func() float64 {
 					return findCustomizationMetric(asset.GVK.Kind, asset.Name, asset.Namespace, "unmanaged")
 				}, timeout, interval).Should(BeNumerically("<=", 0),
@@ -722,7 +711,6 @@ var _ = Describe("User Override E2E Tests: ", Ordered, ContinueOnFailure, func()
 
 			By("verifying compliance_status is re-emitted as 1 after resuming managed mode")
 			for _, asset := range assetsUnderTestAvailable {
-				asset := asset
 				Eventually(func() float64 {
 					return captureAssetMetrics(asset.GVK.Kind, asset.Name, asset.Namespace).ComplianceStatus
 				}, timeout, interval).Should(Equal(1.0),

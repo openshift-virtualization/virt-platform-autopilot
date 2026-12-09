@@ -179,7 +179,7 @@ func issueClientCertViaCSR() tls.Certificate {
 
 	expiration := int32(3600)
 	csr := &certificatesv1.CertificateSigningRequest{
-		ObjectMeta: metav1.ObjectMeta{GenerateName: "vpa-metrics-e2e-"},
+		GenerateName: "vpa-metrics-e2e-",
 		Spec: certificatesv1.CertificateSigningRequestSpec{
 			Request:           csrPEM,
 			SignerName:        certificatesv1.KubeAPIServerClientSignerName,

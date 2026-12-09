@@ -19,6 +19,7 @@ package test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -54,25 +55,13 @@ var _ = Describe("RBAC Permissions Validation", func() {
 		requiredVerbs := []string{"get", "list", "watch", "create", "update", "patch"}
 
 		for _, rule := range clusterRole.Rules {
-			hasAPIGroup := false
-			for _, apiGroup := range rule.APIGroups {
-				if apiGroup == "hco.kubevirt.io" {
-					hasAPIGroup = true
-					break
-				}
-			}
+			hasAPIGroup := slices.Contains(rule.APIGroups, "hco.kubevirt.io")
 
 			if !hasAPIGroup {
 				continue
 			}
 
-			hasResource := false
-			for _, resource := range rule.Resources {
-				if resource == "hyperconvergeds" {
-					hasResource = true
-					break
-				}
-			}
+			hasResource := slices.Contains(rule.Resources, "hyperconvergeds")
 
 			if !hasResource {
 				continue
@@ -81,13 +70,7 @@ var _ = Describe("RBAC Permissions Validation", func() {
 			// Check for all required verbs
 			hasAllVerbs := true
 			for _, requiredVerb := range requiredVerbs {
-				verbFound := false
-				for _, verb := range rule.Verbs {
-					if verb == requiredVerb {
-						verbFound = true
-						break
-					}
-				}
+				verbFound := slices.Contains(rule.Verbs, requiredVerb)
 				if !verbFound {
 					hasAllVerbs = false
 					break
@@ -110,25 +93,13 @@ var _ = Describe("RBAC Permissions Validation", func() {
 		requiredVerbs := []string{"get", "list", "watch"}
 
 		for _, rule := range clusterRole.Rules {
-			hasAPIGroup := false
-			for _, apiGroup := range rule.APIGroups {
-				if apiGroup == "apiextensions.k8s.io" {
-					hasAPIGroup = true
-					break
-				}
-			}
+			hasAPIGroup := slices.Contains(rule.APIGroups, "apiextensions.k8s.io")
 
 			if !hasAPIGroup {
 				continue
 			}
 
-			hasResource := false
-			for _, resource := range rule.Resources {
-				if resource == "customresourcedefinitions" {
-					hasResource = true
-					break
-				}
-			}
+			hasResource := slices.Contains(rule.Resources, "customresourcedefinitions")
 
 			if !hasResource {
 				continue
@@ -137,13 +108,7 @@ var _ = Describe("RBAC Permissions Validation", func() {
 			// Check for required verbs (read-only for CRDs)
 			hasAllVerbs := true
 			for _, requiredVerb := range requiredVerbs {
-				verbFound := false
-				for _, verb := range rule.Verbs {
-					if verb == requiredVerb {
-						verbFound = true
-						break
-					}
-				}
+				verbFound := slices.Contains(rule.Verbs, requiredVerb)
 				if !verbFound {
 					hasAllVerbs = false
 					break
@@ -166,25 +131,13 @@ var _ = Describe("RBAC Permissions Validation", func() {
 		requiredVerbs := []string{"get", "list", "watch"}
 
 		for _, rule := range clusterRole.Rules {
-			hasAPIGroup := false
-			for _, apiGroup := range rule.APIGroups {
-				if apiGroup == "" { // Core API group
-					hasAPIGroup = true
-					break
-				}
-			}
+			hasAPIGroup := slices.Contains(rule.APIGroups, "")
 
 			if !hasAPIGroup {
 				continue
 			}
 
-			hasResource := false
-			for _, resource := range rule.Resources {
-				if resource == "nodes" {
-					hasResource = true
-					break
-				}
-			}
+			hasResource := slices.Contains(rule.Resources, "nodes")
 
 			if !hasResource {
 				continue
@@ -193,13 +146,7 @@ var _ = Describe("RBAC Permissions Validation", func() {
 			// Check for required verbs (read-only for nodes)
 			hasAllVerbs := true
 			for _, requiredVerb := range requiredVerbs {
-				verbFound := false
-				for _, verb := range rule.Verbs {
-					if verb == requiredVerb {
-						verbFound = true
-						break
-					}
-				}
+				verbFound := slices.Contains(rule.Verbs, requiredVerb)
 				if !verbFound {
 					hasAllVerbs = false
 					break
@@ -222,25 +169,13 @@ var _ = Describe("RBAC Permissions Validation", func() {
 		requiredVerbs := []string{"create", "patch"}
 
 		for _, rule := range clusterRole.Rules {
-			hasAPIGroup := false
-			for _, apiGroup := range rule.APIGroups {
-				if apiGroup == "" { // Core API group
-					hasAPIGroup = true
-					break
-				}
-			}
+			hasAPIGroup := slices.Contains(rule.APIGroups, "")
 
 			if !hasAPIGroup {
 				continue
 			}
 
-			hasResource := false
-			for _, resource := range rule.Resources {
-				if resource == "events" {
-					hasResource = true
-					break
-				}
-			}
+			hasResource := slices.Contains(rule.Resources, "events")
 
 			if !hasResource {
 				continue
@@ -249,13 +184,7 @@ var _ = Describe("RBAC Permissions Validation", func() {
 			// Check for required verbs (write-only for events)
 			hasAllVerbs := true
 			for _, requiredVerb := range requiredVerbs {
-				verbFound := false
-				for _, verb := range rule.Verbs {
-					if verb == requiredVerb {
-						verbFound = true
-						break
-					}
-				}
+				verbFound := slices.Contains(rule.Verbs, requiredVerb)
 				if !verbFound {
 					hasAllVerbs = false
 					break
@@ -278,25 +207,13 @@ var _ = Describe("RBAC Permissions Validation", func() {
 		requiredVerbs := []string{"get", "list", "watch", "create", "update", "patch", "delete"}
 
 		for _, rule := range clusterRole.Rules {
-			hasAPIGroup := false
-			for _, apiGroup := range rule.APIGroups {
-				if apiGroup == "coordination.k8s.io" {
-					hasAPIGroup = true
-					break
-				}
-			}
+			hasAPIGroup := slices.Contains(rule.APIGroups, "coordination.k8s.io")
 
 			if !hasAPIGroup {
 				continue
 			}
 
-			hasResource := false
-			for _, resource := range rule.Resources {
-				if resource == "leases" {
-					hasResource = true
-					break
-				}
-			}
+			hasResource := slices.Contains(rule.Resources, "leases")
 
 			if !hasResource {
 				continue
@@ -305,13 +222,7 @@ var _ = Describe("RBAC Permissions Validation", func() {
 			// Check for all required verbs
 			hasAllVerbs := true
 			for _, requiredVerb := range requiredVerbs {
-				verbFound := false
-				for _, verb := range rule.Verbs {
-					if verb == requiredVerb {
-						verbFound = true
-						break
-					}
-				}
+				verbFound := slices.Contains(rule.Verbs, requiredVerb)
 				if !verbFound {
 					hasAllVerbs = false
 					break
@@ -346,23 +257,11 @@ var _ = Describe("RBAC Permissions Validation", func() {
 			}
 
 			// For dynamic rules (from assets), check if they have delete verb
-			hasDelete := false
-			for _, verb := range rule.Verbs {
-				if verb == "delete" {
-					hasDelete = true
-					break
-				}
-			}
+			hasDelete := slices.Contains(rule.Verbs, "delete")
 
 			if hasDelete {
 				// Rule should also have create verb (tombstoned resources still need full CRUD)
-				hasCreate := false
-				for _, v := range rule.Verbs {
-					if v == "create" {
-						hasCreate = true
-						break
-					}
-				}
+				hasCreate := slices.Contains(rule.Verbs, "create")
 				Expect(hasCreate).To(BeTrue(),
 					"Dynamic rules with delete should also have create verb for API group: %v, resources: %v",
 					rule.APIGroups, rule.Resources)

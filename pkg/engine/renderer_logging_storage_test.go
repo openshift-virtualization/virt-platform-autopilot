@@ -35,7 +35,7 @@ import (
 )
 
 func loggingTestStorageClass(name string, isDefault bool, created int64) *storagev1.StorageClass {
-	class := &storagev1.StorageClass{ObjectMeta: metav1.ObjectMeta{Name: name, CreationTimestamp: metav1.NewTime(time.Unix(created, 0))}}
+	class := &storagev1.StorageClass{Name: name, CreationTimestamp: metav1.NewTime(time.Unix(created, 0))}
 	if isDefault {
 		class.Annotations = map[string]string{"storageclass.kubernetes.io/is-default-class": "true"}
 	}

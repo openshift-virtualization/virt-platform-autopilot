@@ -111,11 +111,9 @@ func TestCustomProfileGoConfig(t *testing.T) {
 	custom := &configv1.TLSSecurityProfile{
 		Type: configv1.TLSProfileCustomType,
 		Custom: &configv1.CustomTLSProfile{
-			TLSProfileSpec: configv1.TLSProfileSpec{
-				Ciphers:       []string{"ECDHE-ECDSA-AES256-GCM-SHA384"},
-				MinTLSVersion: configv1.VersionTLS12,
-				Groups:        []configv1.TLSGroup{configv1.TLSGroupSecP256r1, configv1.TLSGroupX25519},
-			},
+			Ciphers:       []string{"ECDHE-ECDSA-AES256-GCM-SHA384"},
+			MinTLSVersion: configv1.VersionTLS12,
+			Groups:        []configv1.TLSGroup{configv1.TLSGroupSecP256r1, configv1.TLSGroupX25519},
 		},
 	}
 	ciphers, minVer, groups := GolangTLSConfigurations(custom)

@@ -18,6 +18,7 @@ package engine
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -595,9 +596,7 @@ func TestNodeDisruptionPolicyCoversMachineConfig(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			machineConfig := validMachineConfig()
 			policyCopy := map[string]any{}
-			for key, value := range policy {
-				policyCopy[key] = value
-			}
+			maps.Copy(policyCopy, policy)
 			if test.mutate != nil {
 				test.mutate(machineConfig, policyCopy)
 			}

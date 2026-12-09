@@ -58,8 +58,7 @@ func TestRenderFailureClassification(t *testing.T) {
 				t.Fatalf("classification = (%q, %q), want (%q, %q): %v", reason, code, tt.reason, tt.code, err)
 			}
 			if tt.code != "" {
-				var configurationError *ConfigurationError
-				if !errors.As(err, &configurationError) {
+				if _, ok := errors.AsType[*ConfigurationError](err); !ok {
 					t.Fatal("template execution lost ConfigurationError")
 				}
 			}

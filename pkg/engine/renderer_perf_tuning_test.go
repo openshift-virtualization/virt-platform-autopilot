@@ -301,11 +301,11 @@ func assertKubeletDropinRenderable(t *testing.T, fileMap map[string]any) {
 
 	source, _, _ := unstructured.NestedString(fileMap, "contents", "source")
 	const prefix = "base64,"
-	idx := strings.Index(source, prefix)
-	if idx < 0 {
+	_, after, ok := strings.Cut(source, prefix)
+	if !ok {
 		t.Fatalf("Ignition source missing base64 payload: %q", source)
 	}
-	decoded, err := base64.StdEncoding.DecodeString(source[idx+len(prefix):])
+	decoded, err := base64.StdEncoding.DecodeString(after)
 	if err != nil {
 		t.Fatalf("Ignition base64 decode: %v", err)
 	}
