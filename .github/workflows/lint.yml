@@ -47,7 +47,7 @@ jobs:
           if ! git diff --no-renames --name-only "${range[@]}" > "$changed_files"; then
             echo "::warning::Could not determine changed files; running strict CodeRabbit validation."
           elif ! grep -Eq \
-            '^(\.coderabbit\.yaml|scripts/check-coderabbit-config\.py|\.github/workflows/lint\.yml)$' "$changed_files"; then
+            '^(\.coderabbit\.yaml|scripts/check-coderabbit-config\.py|scripts/coderabbit-schema-v3\.json|\.github/workflows/lint\.yml)$' "$changed_files"; then
             changed=false
           fi
 
