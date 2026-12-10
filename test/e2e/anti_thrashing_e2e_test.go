@@ -24,7 +24,6 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -64,7 +63,6 @@ var _ = Describe("Anti-Thrashing E2E Tests", Ordered, ContinueOnFailure, func() 
 	})
 
 	for _, asset := range assetsUnderTest {
-		asset := asset
 		Context(fmt.Sprintf("Asset %s/%s", asset.GVK.Kind, asset.Name), Ordered, func() {
 			var (
 				baselineMetrics  AssetMetrics
@@ -322,7 +320,7 @@ var _ = Describe("Namespace Guard E2E Tests (CNV-89799, CNV-89801)", Ordered, Co
 
 		It("should not generate ThrashingDetected or Throttled events across multiple reconciliations", func() {
 			By("triggering 12 reconciliation cycles (above token-bucket capacity of 10)")
-			for i := 0; i < 12; i++ {
+			for range 12 {
 				touchHCO()
 				time.Sleep(1 * time.Second)
 			}
@@ -373,7 +371,7 @@ var _ = Describe("Namespace Guard E2E Tests (CNV-89799, CNV-89801)", Ordered, Co
 		AfterAll(func() {
 			By(fmt.Sprintf("ensuring namespace %s exists", nsGuardNamespace))
 			ns := &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{Name: nsGuardNamespace},
+				Name: nsGuardNamespace,
 			}
 			if err := k8sClient.Create(ctx, ns); err != nil && !apierrors.IsAlreadyExists(err) {
 				Expect(err).NotTo(HaveOccurred())

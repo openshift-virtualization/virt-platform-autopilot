@@ -34,67 +34,63 @@ import (
 	dto "github.com/prometheus/client_model/go"
 )
 
-func strPtr(s string) *string { return &s }
-
-func typePtr(t dto.MetricType) *dto.MetricType { return &t }
-
 // metricFamilies lists all Prometheus metrics exposed by virt-platform-autopilot.
 // Keep this in sync with pkg/observability/metrics.go.
 var metricFamilies = []*dto.MetricFamily{
 	{
-		Name: strPtr("kubevirt_autopilot_render_failed"),
-		Help: strPtr("Asset rendering failures by reason and code (1=failed, 0=healthy or excluded; the series persists after recovery)"),
-		Type: typePtr(dto.MetricType_GAUGE),
+		Name: new("kubevirt_autopilot_render_failed"),
+		Help: new("Asset rendering failures by reason and code (1=failed, 0=healthy or excluded; the series persists after recovery)"),
+		Type: new(dto.MetricType_GAUGE),
 	},
 	{
-		Name: strPtr("kubevirt_autopilot_compliance_status"),
-		Help: strPtr("Compliance status of managed resources (1=synced, 0=drifted/failed, 2=staged)"),
-		Type: typePtr(dto.MetricType_GAUGE),
+		Name: new("kubevirt_autopilot_compliance_status"),
+		Help: new("Compliance status of managed resources (1=synced, 0=drifted/failed, 2=staged)"),
+		Type: new(dto.MetricType_GAUGE),
 	},
 	{
-		Name: strPtr("kubevirt_autopilot_thrashing_total"),
-		Help: strPtr("Total number of reconciliation throttling events (anti-thrashing gate hits)"),
-		Type: typePtr(dto.MetricType_COUNTER),
+		Name: new("kubevirt_autopilot_thrashing_total"),
+		Help: new("Total number of reconciliation throttling events (anti-thrashing gate hits)"),
+		Type: new(dto.MetricType_COUNTER),
 	},
 	{
-		Name: strPtr("kubevirt_autopilot_paused_resources"),
-		Help: strPtr("Resources currently paused due to edit war detection (1=paused, 0=active)"),
-		Type: typePtr(dto.MetricType_GAUGE),
+		Name: new("kubevirt_autopilot_paused_resources"),
+		Help: new("Resources currently paused due to edit war detection (1=paused, 0=active)"),
+		Type: new(dto.MetricType_GAUGE),
 	},
 	{
-		Name: strPtr("kubevirt_autopilot_customization_info"),
-		Help: strPtr("Tracks intentional customizations (always 1 when present). Type: patch/ignore/unmanaged"),
-		Type: typePtr(dto.MetricType_GAUGE),
+		Name: new("kubevirt_autopilot_customization_info"),
+		Help: new("Tracks intentional customizations (always 1 when present). Type: patch/ignore/unmanaged"),
+		Type: new(dto.MetricType_GAUGE),
 	},
 	{
-		Name: strPtr("kubevirt_autopilot_missing_dependency"),
-		Help: strPtr("Indicates missing optional CRDs (1=missing, 0=present)"),
-		Type: typePtr(dto.MetricType_GAUGE),
+		Name: new("kubevirt_autopilot_missing_dependency"),
+		Help: new("Indicates missing optional CRDs (1=missing, 0=present)"),
+		Type: new(dto.MetricType_GAUGE),
 	},
 	{
-		Name: strPtr("kubevirt_autopilot_dependency_opted_in"),
-		Help: strPtr("Indicates whether the feature requiring a managed CRD is enabled (1=enabled, 0=not enabled)"),
-		Type: typePtr(dto.MetricType_GAUGE),
+		Name: new("kubevirt_autopilot_dependency_opted_in"),
+		Help: new("Indicates whether the feature requiring a managed CRD is enabled (1=enabled, 0=not enabled)"),
+		Type: new(dto.MetricType_GAUGE),
 	},
 	{
-		Name: strPtr("kubevirt_autopilot_reconcile_duration_seconds"),
-		Help: strPtr("Duration of asset reconciliation operations (rendering + SSA apply)"),
-		Type: typePtr(dto.MetricType_HISTOGRAM),
+		Name: new("kubevirt_autopilot_reconcile_duration_seconds"),
+		Help: new("Duration of asset reconciliation operations (rendering + SSA apply)"),
+		Type: new(dto.MetricType_HISTOGRAM),
 	},
 	{
-		Name: strPtr("kubevirt_autopilot_tombstone_status"),
-		Help: strPtr("Tombstone deletion status (1=exists, 0=deleted, -1=error, -2=skipped)"),
-		Type: typePtr(dto.MetricType_GAUGE),
+		Name: new("kubevirt_autopilot_tombstone_status"),
+		Help: new("Tombstone deletion status (1=exists, 0=deleted, -1=error, -2=skipped)"),
+		Type: new(dto.MetricType_GAUGE),
 	},
 	{
-		Name: strPtr("kubevirt_autopilot_machineconfig_update_staged"),
-		Help: strPtr("MachineConfig updates staged for an active MCP rollout (1=staged)"),
-		Type: typePtr(dto.MetricType_GAUGE),
+		Name: new("kubevirt_autopilot_machineconfig_update_staged"),
+		Help: new("MachineConfig updates staged for an active MCP rollout (1=staged)"),
+		Type: new(dto.MetricType_GAUGE),
 	},
 	{
-		Name: strPtr("kubevirt_autopilot_machineconfig_update_staged_since_seconds"),
-		Help: strPtr("Unix time when a MachineConfig update was staged"),
-		Type: typePtr(dto.MetricType_GAUGE),
+		Name: new("kubevirt_autopilot_machineconfig_update_staged_since_seconds"),
+		Help: new("Unix time when a MachineConfig update was staged"),
+		Type: new(dto.MetricType_GAUGE),
 	},
 }
 

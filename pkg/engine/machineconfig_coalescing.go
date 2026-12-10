@@ -122,15 +122,13 @@ func (p *Patcher) coalesceMachineConfigUpdate(ctx context.Context, desired, live
 	if len(pools) == 0 {
 		return true, p.unstageMachineConfigUpdate(ctx, namespace, desired.GetName())
 	}
-	for _, pool := range pools {
-		if machineConfigPoolReleasesStagedUpdate(pool) {
-			// The staged entry is deliberately left in place here. The apply can
-			// still be refused downstream by the namespace guard or the token
-			// bucket, and dropping the entry now would lose the original staging
-			// timestamp on every refusal. ReconcileAsset clears it once the apply
-			// has actually reached the API server.
-			return true, nil
-		}
+	if slices.ContainsFunc(pools, machineConfigPoolReleasesStagedUpdate) {
+		// The staged entry is deliberately left in place here. The apply can
+		// still be refused downstream by the namespace guard or the token
+		// bucket, and dropping the entry now would lose the original staging
+		// timestamp on every refusal. ReconcileAsset clears it once the apply
+		// has actually reached the API server.
+		return true, nil
 	}
 
 	names := make([]string, 0, len(pools))
@@ -481,20 +479,18 @@ func (p *Patcher) writeStagingEntry(ctx context.Context, namespace, name string,
 		return err
 	}
 
-	cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: machineConfigStagingConfigMap}}
+	cm := &corev1.ConfigMap{Namespace: namespace, Name: machineConfigStagingConfigMap}
 	err = p.client.Patch(ctx, cm, client.RawPatch(types.MergePatchType, raw))
 	if apierrors.IsNotFound(err) {
 		if value == nil {
 			return nil
 		}
 		created := &corev1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace:       namespace,
-				Name:            machineConfigStagingConfigMap,
-				Labels:          map[string]string{ManagedByLabel: ManagedByValue},
-				OwnerReferences: ownerRefs,
-			},
-			Data: map[string]string{name: *value},
+			Namespace:       namespace,
+			Name:            machineConfigStagingConfigMap,
+			Labels:          map[string]string{ManagedByLabel: ManagedByValue},
+			OwnerReferences: ownerRefs,
+			Data:            map[string]string{name: *value},
 		}
 		if err := p.client.Create(ctx, created); err != nil {
 			return err

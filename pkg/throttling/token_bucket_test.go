@@ -34,7 +34,7 @@ func TestTokenBucket_Allow(t *testing.T) {
 		key := "test-resource"
 
 		// First 3 requests should succeed
-		for i := 0; i < 3; i++ {
+		for i := range 3 {
 			if !tb.Allow(key) {
 				t.Errorf("Request %d should be allowed (capacity=3)", i+1)
 			}

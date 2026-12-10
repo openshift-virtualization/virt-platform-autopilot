@@ -22,6 +22,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/kubevirt/virt-platform-autopilot/pkg/rbac"
@@ -128,13 +129,7 @@ func formatRulesWithComments(static, transitive, dynamic []rbac.Rule) string {
 	b.WriteString("  # ========================================\n")
 	for _, rule := range dynamic {
 		comment := commentForAPIGroup(rule.APIGroups[0])
-		hasDelete := false
-		for _, v := range rule.Verbs {
-			if v == "delete" {
-				hasDelete = true
-				break
-			}
-		}
+		hasDelete := slices.Contains(rule.Verbs, "delete")
 		if comment != "" {
 			if hasDelete {
 				fmt.Fprintf(&b, "  # %s (includes tombstone cleanup)\n", comment)

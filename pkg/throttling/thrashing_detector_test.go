@@ -42,7 +42,7 @@ func TestThrashingDetector_ThresholdReached(t *testing.T) {
 	key := "default/test-cm/ConfigMap"
 
 	// First two throttles should not trigger pause
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		shouldPause := td.RecordThrottle(key)
 		if shouldPause {
 			t.Errorf("throttle %d should not trigger pause", i+1)
@@ -134,7 +134,7 @@ func TestThrashingDetector_MetricEmissionAfterReset(t *testing.T) {
 	key := "default/test-cm/ConfigMap"
 
 	// Reach threshold and emit metric
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		td.RecordThrottle(key)
 	}
 	td.ShouldEmitMetric(key) // Consume the emission
@@ -143,7 +143,7 @@ func TestThrashingDetector_MetricEmissionAfterReset(t *testing.T) {
 	td.RecordSuccess(key)
 
 	// Reach threshold again
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		td.RecordThrottle(key)
 	}
 
@@ -193,12 +193,10 @@ func TestThrashingDetector_ConcurrentAccess(t *testing.T) {
 	concurrency := 100
 
 	// Concurrent throttle recording
-	for i := 0; i < concurrency; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range concurrency {
+		wg.Go(func() {
 			td.RecordThrottle(key)
-		}()
+		})
 	}
 
 	wg.Wait()
@@ -275,7 +273,7 @@ func TestThrashingDetector_PauseStaysActive(t *testing.T) {
 	key := "default/test-cm/ConfigMap"
 
 	// Reach threshold
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		td.RecordThrottle(key)
 	}
 

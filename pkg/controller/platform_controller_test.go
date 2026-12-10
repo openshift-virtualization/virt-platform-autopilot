@@ -21,7 +21,6 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
@@ -232,7 +231,7 @@ func TestMarkCRDAsWatched(t *testing.T) {
 		// Basic concurrency test - just verify it doesn't panic
 		done := make(chan bool)
 
-		for i := 0; i < 10; i++ {
+		for range 10 {
 			go func() {
 				crdName := "concurrent-crd"
 				reconciler.markCRDAsWatched(crdName)
@@ -241,7 +240,7 @@ func TestMarkCRDAsWatched(t *testing.T) {
 			}()
 		}
 
-		for i := 0; i < 10; i++ {
+		for range 10 {
 			<-done
 		}
 	})
@@ -361,7 +360,7 @@ func testGPUDetection(t *testing.T) {
 	for _, tt := range gpuTests {
 		t.Run(tt.name, func(t *testing.T) {
 			node := &corev1.Node{
-				ObjectMeta: metav1.ObjectMeta{Name: "gpu-node"},
+				Name: "gpu-node",
 				Status: corev1.NodeStatus{
 					Capacity: corev1.ResourceList{
 						corev1.ResourceName(tt.resourceName): *newQuantity(1),
@@ -395,10 +394,8 @@ func testOtherHardwareDetection(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			node := &corev1.Node{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:   "test-node",
-					Labels: map[string]string{tt.label: "true"},
-				},
+				Name:   "test-node",
+				Labels: map[string]string{tt.label: "true"},
 			}
 
 			hardware := detectHardware([]corev1.Node{*node})

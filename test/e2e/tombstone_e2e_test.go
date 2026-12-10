@@ -112,7 +112,6 @@ var _ = Describe("Tombstone Lifecycle Tests", Ordered, ContinueOnFailure, func()
 	})
 
 	for _, ts := range tombstonesUnderTest {
-		ts := ts
 
 		Context(ts.label(), Ordered, func() {
 			var beforeTime time.Time

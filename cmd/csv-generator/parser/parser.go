@@ -36,8 +36,8 @@ func ParseAdditionalImages(images string) []EnvVar {
 	}
 
 	var envVars []EnvVar
-	pairs := strings.Split(images, ",")
-	for _, pair := range pairs {
+	pairs := strings.SplitSeq(images, ",")
+	for pair := range pairs {
 		parts := strings.SplitN(pair, ":", 2)
 		if len(parts) != 2 {
 			fmt.Fprintf(os.Stderr, "warning: ignoring malformed image pair %q (expected ENVKEY:image)\n", pair)

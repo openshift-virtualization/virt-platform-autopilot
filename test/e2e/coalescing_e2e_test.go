@@ -99,7 +99,6 @@ var _ = Describe("Kind: MachineConfig Rollout Coalescing", Ordered, func() {
 		})
 
 		for _, asset := range coalescingAssetsUnderTest {
-			asset := asset
 			It(fmt.Sprintf("should set compliance_status=2 (staged/deferred) for %s", asset.Name), func() {
 				Eventually(func() float64 {
 					return captureAssetMetrics("MachineConfig", asset.Name, "").ComplianceStatus
@@ -156,7 +155,6 @@ var _ = Describe("Kind: MachineConfig Rollout Coalescing", Ordered, func() {
 		It("should keep all assets at compliance_status=2 across subsequent reconciles (drift not corrected)", func() {
 			touchHCO()
 			for _, asset := range coalescingAssetsUnderTest {
-				asset := asset
 				Consistently(func() float64 {
 					return captureAssetMetrics("MachineConfig", asset.Name, "").ComplianceStatus
 				}, consistentlyDuration, consistentlyInterval).Should(Equal(2.0),
@@ -189,7 +187,6 @@ var _ = Describe("Kind: MachineConfig Rollout Coalescing", Ordered, func() {
 		})
 
 		for _, asset := range coalescingAssetsUnderTest {
-			asset := asset
 			It(fmt.Sprintf("should correct the drift for %s (compliance_status=1)", asset.Name), func() {
 				Eventually(func() float64 {
 					return captureAssetMetrics("MachineConfig", asset.Name, "").ComplianceStatus
@@ -251,7 +248,6 @@ var _ = Describe("Kind: MachineConfig Rollout Coalescing", Ordered, func() {
 		})
 
 		for _, asset := range coalescingAssetsUnderTest {
-			asset := asset
 			It(fmt.Sprintf("should immediately correct the drift for %s (compliance_status=1)", asset.Name), func() {
 				Eventually(func() float64 {
 					return captureAssetMetrics("MachineConfig", asset.Name, "").ComplianceStatus
@@ -321,7 +317,6 @@ var _ = Describe("Kind: MachineConfig Rollout Coalescing", Ordered, func() {
 		})
 
 		for _, asset := range coalescingAssetsUnderTest {
-			asset := asset
 			It(fmt.Sprintf("should re-emit machineconfig_update_staged=1 for %s after the first reconcile", asset.Name), func() {
 				Eventually(func() float64 {
 					return findMCStagedMetric(asset.Name, workerMCPName, "kubevirt_autopilot_machineconfig_update_staged")
@@ -342,7 +337,6 @@ var _ = Describe("Kind: MachineConfig Rollout Coalescing", Ordered, func() {
 
 		It("should keep all assets at compliance_status=2 after restart (drift not corrected)", func() {
 			for _, asset := range coalescingAssetsUnderTest {
-				asset := asset
 				Consistently(func() float64 {
 					return captureAssetMetrics("MachineConfig", asset.Name, "").ComplianceStatus
 				}, consistentlyDuration, consistentlyInterval).Should(Equal(2.0),
@@ -366,7 +360,6 @@ var _ = Describe("Kind: MachineConfig Rollout Coalescing", Ordered, func() {
 
 			By("verifying machineconfig_update_staged=1 for both pools before release")
 			for _, asset := range coalescingAssetsUnderTest {
-				asset := asset
 				EventuallyWithOffset(1, func() bool {
 					return findMCStagedMetric(asset.Name, workerMCPName, "kubevirt_autopilot_machineconfig_update_staged") == 1.0 ||
 						findMCStagedMetric(asset.Name, infraMCPName, "kubevirt_autopilot_machineconfig_update_staged") == 1.0
@@ -383,7 +376,6 @@ var _ = Describe("Kind: MachineConfig Rollout Coalescing", Ordered, func() {
 		})
 
 		for _, asset := range coalescingAssetsUnderTest {
-			asset := asset
 			It(fmt.Sprintf("should correct the drift for %s when infra pool transitions to Updating=True", asset.Name), func() {
 				Eventually(func() float64 {
 					return captureAssetMetrics("MachineConfig", asset.Name, "").ComplianceStatus
@@ -488,7 +480,6 @@ var _ = Describe("OCP: two MachineConfig corrections staged while MCP is paused"
 
 	It("should have both MCs staged with CM entries and metrics", func() {
 		for _, mcName := range []string{psiWorkerMCName, swapMcName} {
-			mcName := mcName
 			entry := getStagingEntry(mcName)
 			Expect(entry).NotTo(BeNil(),
 				"staging CM must have an entry for "+mcName)
@@ -505,7 +496,6 @@ var _ = Describe("OCP: two MachineConfig corrections staged while MCP is paused"
 
 	It("should emit MachineConfigUpdateStaged events for both MCs", func() {
 		for _, mcName := range []string{psiWorkerMCName, swapMcName} {
-			mcName := mcName
 			Eventually(func(g Gomega) {
 				events := findEvents(EventFilter{Reason: "MachineConfigUpdateStaged", Since: stagedSince, Name: mcName})
 				g.Expect(events).NotTo(BeEmpty(),
@@ -527,7 +517,6 @@ var _ = Describe("OCP: two MachineConfig corrections staged while MCP is paused"
 
 	It("should fire VirtPlatformAutopilotMachineConfigUpdateStaged for both staged MCs", func() {
 		for _, mcName := range []string{swapMcName, psiWorkerMCName} {
-			mcName := mcName
 			Eventually(func() map[string]string {
 				return queryFiringAlert("VirtPlatformAutopilotMachineConfigUpdateStaged", 1, 1,
 					"machineconfig", mcName,
@@ -574,7 +563,6 @@ var _ = Describe("OCP: two MachineConfig corrections staged while MCP is paused"
 
 		By("verifying MachineConfigUpdateReleased events emitted for both MCs")
 		for _, mcName := range []string{psiWorkerMCName, swapMcName} {
-			mcName := mcName
 			Eventually(func() int {
 				return len(findEvents(EventFilter{Reason: "MachineConfigUpdateReleased", Since: releasedSince, Name: mcName}))
 			}, timeout, interval).Should(BeNumerically(">", 0),

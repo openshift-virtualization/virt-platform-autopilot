@@ -18,6 +18,7 @@ package assets
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -322,12 +323,7 @@ func validateFeatureRollout(feature FeatureMetadata) error {
 }
 
 func containsString(values []string, want string) bool {
-	for _, value := range values {
-		if value == want {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(values, want)
 }
 
 func resolveFeatureAssets(feature FeatureMetadata, allAssets []AssetMetadata, byName map[string]*AssetMetadata) []*AssetMetadata {

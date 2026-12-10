@@ -19,6 +19,7 @@ package e2e
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -64,8 +65,8 @@ func (o UserOverrideFieldSpec) jsonEncodeValue(idx int) string {
 func (o UserOverrideFieldSpec) MergePatch(idx int) string {
 	path := o.FieldPath()
 	result := o.jsonEncodeValue(idx)
-	for i := len(path) - 1; i >= 0; i-- {
-		result = fmt.Sprintf(`{%q:%s}`, path[i], result)
+	for _, p := range slices.Backward(path) {
+		result = fmt.Sprintf(`{%q:%s}`, p, result)
 	}
 	return result
 }

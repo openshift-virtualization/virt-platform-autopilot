@@ -105,7 +105,7 @@ type LabelSelector struct {
 }
 
 type PodTemplateSpec struct {
-	Metadata PodMetadata `json:"metadata,omitempty"`
+	Metadata PodMetadata `json:"metadata"`
 	Spec     PodSpec     `json:"spec"`
 }
 
@@ -159,7 +159,7 @@ type Container struct {
 	Command         []string             `json:"command,omitempty"`
 	Args            []string             `json:"args,omitempty"`
 	Env             []parser.EnvVar      `json:"env,omitempty"`
-	Resources       ResourceRequirements `json:"resources,omitempty"`
+	Resources       ResourceRequirements `json:"resources"`
 	SecurityContext *SecurityContext     `json:"securityContext,omitempty"`
 	LivenessProbe   *Probe               `json:"livenessProbe,omitempty"`
 	ReadinessProbe  *Probe               `json:"readinessProbe,omitempty"`
@@ -238,9 +238,9 @@ type CSVSpec struct {
 	Links                     []Link                    `json:"links,omitempty"`
 	Maintainers               []Maintainer              `json:"maintainers,omitempty"`
 	Maturity                  string                    `json:"maturity,omitempty"`
-	Provider                  NamedEntity               `json:"provider,omitempty"`
+	Provider                  NamedEntity               `json:"provider"`
 	Version                   string                    `json:"version"`
-	CustomResourceDefinitions CustomResourceDefinitions `json:"customresourcedefinitions,omitempty"`
+	CustomResourceDefinitions CustomResourceDefinitions `json:"customresourcedefinitions"`
 	InstallModes              []InstallMode             `json:"installModes"`
 	Install                   NamedInstallStrategy      `json:"install"`
 	RelatedImages             []RelatedImage            `json:"relatedImages,omitempty"`

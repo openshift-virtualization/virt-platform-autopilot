@@ -37,8 +37,7 @@ func renderFailureLabels(err error) (reason, code string) {
 	if err == nil {
 		return "", ""
 	}
-	var configurationError *ConfigurationError
-	if errors.As(err, &configurationError) {
+	if configurationError, ok := errors.AsType[*ConfigurationError](err); ok {
 		return "configuration", configurationError.Code
 	}
 	return "internal", ""

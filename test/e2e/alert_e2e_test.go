@@ -60,7 +60,6 @@ var _ = Describe("Prometheus Alert Tests", Ordered, ContinueOnFailure, func() {
 	// --- Test 1: VirtPlatformAutopilotSyncFailed (table-driven) ---
 
 	for _, asset := range assetsUnderTest {
-		asset := asset
 		Context(fmt.Sprintf("VirtPlatformAutopilotSyncFailed for %s/%s", asset.GVK.Kind, asset.Name), func() {
 			webhookCreated := false
 

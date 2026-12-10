@@ -214,14 +214,14 @@ func TestCRDChecker_ConcurrentAccess(t *testing.T) {
 
 	// Test concurrent access to cache (should not race)
 	done := make(chan bool)
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		go func() {
 			_, _ = checker.IsCRDInstalled(ctx, "test.example.com")
 			done <- true
 		}()
 	}
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		<-done
 	}
 
@@ -290,7 +290,7 @@ func TestCRDCache_ThreadSafety(t *testing.T) {
 	done := make(chan bool)
 
 	// Concurrent writers
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		go func(n int) {
 			cache.set(string(rune('A'+n)), true)
 			done <- true
@@ -298,7 +298,7 @@ func TestCRDCache_ThreadSafety(t *testing.T) {
 	}
 
 	// Concurrent readers
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		go func() {
 			_, _ = cache.get("A")
 			done <- true
@@ -306,7 +306,7 @@ func TestCRDCache_ThreadSafety(t *testing.T) {
 	}
 
 	// Wait for all goroutines
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		<-done
 	}
 

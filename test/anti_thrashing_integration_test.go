@@ -106,7 +106,7 @@ var _ = Describe("Anti-Thrashing Integration", func() {
 			key := "test-ns/test-cm/ConfigMap"
 
 			By("reaching threshold")
-			for i := 0; i < 3; i++ {
+			for range 3 {
 				detector.RecordThrottle(key)
 			}
 
@@ -151,7 +151,7 @@ var _ = Describe("Anti-Thrashing Integration", func() {
 			key := "test-ns/test-cm/ConfigMap"
 
 			By("reaching threshold and emitting metric")
-			for i := 0; i < 3; i++ {
+			for range 3 {
 				detector.RecordThrottle(key)
 			}
 			Expect(detector.ShouldEmitMetric(key)).To(BeTrue())
@@ -161,7 +161,7 @@ var _ = Describe("Anti-Thrashing Integration", func() {
 			Expect(detector.GetAttempts(key)).To(Equal(0))
 
 			By("reaching threshold again")
-			for i := 0; i < 3; i++ {
+			for range 3 {
 				detector.RecordThrottle(key)
 			}
 
@@ -304,7 +304,7 @@ var _ = Describe("Anti-Thrashing Integration", func() {
 
 			By("recording throttles concurrently")
 			done := make(chan bool, 10)
-			for i := 0; i < 10; i++ {
+			for range 10 {
 				go func() {
 					detector.RecordThrottle(key)
 					done <- true
@@ -312,7 +312,7 @@ var _ = Describe("Anti-Thrashing Integration", func() {
 			}
 
 			// Wait for all goroutines
-			for i := 0; i < 10; i++ {
+			for range 10 {
 				<-done
 			}
 
@@ -333,7 +333,7 @@ var _ = Describe("Anti-Thrashing Integration", func() {
 			key := testNs + "/fight-cm/ConfigMap"
 
 			By("simulating repeated modifications (throttle hits)")
-			for i := 0; i < throttling.ThrashingThreshold; i++ {
+			for i := range throttling.ThrashingThreshold {
 				shouldPause := detector.RecordThrottle(key)
 				if i < throttling.ThrashingThreshold-1 {
 					Expect(shouldPause).To(BeFalse(), "should not pause before threshold")

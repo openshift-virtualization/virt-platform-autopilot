@@ -48,8 +48,7 @@ func (r *Renderer) defaultStorageClass() (string, error) {
 func suppressConfigError(f func() (string, error)) func() (string, error) {
 	return func() (string, error) {
 		v, err := f()
-		var cfgErr *ConfigurationError
-		if errors.As(err, &cfgErr) {
+		if _, ok := errors.AsType[*ConfigurationError](err); ok {
 			return "", nil
 		}
 		return v, err

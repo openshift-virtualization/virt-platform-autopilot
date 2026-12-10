@@ -181,7 +181,7 @@ func removeCRDAndWaitForOperatorRestart(crdName string) {
 func removeCRD(name string) {
 	By(fmt.Sprintf("removing CRD %s", name))
 	crd := &apiextensionsv1.CustomResourceDefinition{
-		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Name: name,
 	}
 	// Ignore NotFound errors - CRD may already be gone
 	_ = k8sClient.Delete(ctx, crd)
@@ -415,7 +415,7 @@ func matchesLabels(line string, labels map[string]string) bool {
 }
 
 func findMetricValueInBody(body, metricName string, labels map[string]string) float64 {
-	for _, line := range strings.Split(body, "\n") {
+	for line := range strings.SplitSeq(body, "\n") {
 		if strings.HasPrefix(line, "#") || line == "" {
 			continue
 		}
@@ -660,9 +660,7 @@ func createBlockingWebhook(asset testAsset) {
 	port := int32(443)
 
 	webhook := &admissionregistrationv1.ValidatingWebhookConfiguration{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: asset.webhookName(),
-		},
+		Name: asset.webhookName(),
 		Webhooks: []admissionregistrationv1.ValidatingWebhook{
 			{
 				Name: "block." + plural + ".e2e.test",
@@ -679,11 +677,9 @@ func createBlockingWebhook(asset testAsset) {
 							admissionregistrationv1.Create,
 							admissionregistrationv1.Update,
 						},
-						Rule: admissionregistrationv1.Rule{
-							APIGroups:   []string{asset.GVK.Group},
-							APIVersions: []string{asset.GVK.Version},
-							Resources:   []string{plural},
-						},
+						APIGroups:   []string{asset.GVK.Group},
+						APIVersions: []string{asset.GVK.Version},
+						Resources:   []string{plural},
 					},
 				},
 				FailurePolicy: &failurePolicy,
@@ -705,7 +701,7 @@ func createBlockingWebhook(asset testAsset) {
 func deleteBlockingWebhook(asset testAsset) {
 	By(fmt.Sprintf("deleting blocking webhook %s", asset.webhookName()))
 	webhook := &admissionregistrationv1.ValidatingWebhookConfiguration{
-		ObjectMeta: metav1.ObjectMeta{Name: asset.webhookName()},
+		Name: asset.webhookName(),
 	}
 	err := k8sClient.Delete(ctx, webhook)
 	if err != nil && !apierrors.IsNotFound(err) {
@@ -925,7 +921,7 @@ func discoverActiveAssets() []discoveredAsset {
 	seen := map[string]bool{}
 	var assets []discoveredAsset
 
-	for _, line := range strings.Split(body, "\n") {
+	for line := range strings.SplitSeq(body, "\n") {
 		if strings.HasPrefix(line, "#") || line == "" {
 			continue
 		}
@@ -956,7 +952,7 @@ func classifyMissingDependencies() (optedIn, notOptedIn []missingDependency) {
 	body := fetchMetricsBody()
 
 	optedInKeys := map[string]bool{}
-	for _, line := range strings.Split(body, "\n") {
+	for line := range strings.SplitSeq(body, "\n") {
 		if strings.HasPrefix(line, "#") || line == "" {
 			continue
 		}
@@ -966,7 +962,7 @@ func classifyMissingDependencies() (optedIn, notOptedIn []missingDependency) {
 		}
 	}
 
-	for _, line := range strings.Split(body, "\n") {
+	for line := range strings.SplitSeq(body, "\n") {
 		if strings.HasPrefix(line, "#") || line == "" {
 			continue
 		}
@@ -1244,7 +1240,7 @@ func createTombstoneBlockingWebhook(ts testTombstone) {
 	port := int32(443)
 
 	webhook := &admissionregistrationv1.ValidatingWebhookConfiguration{
-		ObjectMeta: metav1.ObjectMeta{Name: ts.webhookName()},
+		Name: ts.webhookName(),
 		Webhooks: []admissionregistrationv1.ValidatingWebhook{
 			{
 				Name: "block-delete." + ts.Plural + ".e2e.test",
@@ -1260,11 +1256,9 @@ func createTombstoneBlockingWebhook(ts testTombstone) {
 						Operations: []admissionregistrationv1.OperationType{
 							admissionregistrationv1.Delete,
 						},
-						Rule: admissionregistrationv1.Rule{
-							APIGroups:   []string{ts.GVK.Group},
-							APIVersions: []string{ts.GVK.Version},
-							Resources:   []string{ts.Plural},
-						},
+						APIGroups:   []string{ts.GVK.Group},
+						APIVersions: []string{ts.GVK.Version},
+						Resources:   []string{ts.Plural},
 					},
 				},
 				FailurePolicy: &failurePolicy,
@@ -1288,7 +1282,7 @@ func createTombstoneBlockingWebhook(ts testTombstone) {
 func deleteTombstoneBlockingWebhook(ts testTombstone) {
 	By(fmt.Sprintf("deleting tombstone-blocking webhook %s", ts.webhookName()))
 	webhook := &admissionregistrationv1.ValidatingWebhookConfiguration{
-		ObjectMeta: metav1.ObjectMeta{Name: ts.webhookName()},
+		Name: ts.webhookName(),
 	}
 	err := k8sClient.Delete(ctx, webhook)
 	if err != nil && !apierrors.IsNotFound(err) {
@@ -1476,13 +1470,10 @@ func findRealWorkerMCPName() string {
 func tamperAllAssetsParallel(assets []coalescingAsset) {
 	var wg sync.WaitGroup
 	for _, asset := range assets {
-		asset := asset
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			defer GinkgoRecover()
 			asset.TamperFn()
-		}()
+		})
 	}
 	wg.Wait()
 }

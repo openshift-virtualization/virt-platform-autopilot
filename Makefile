@@ -8,6 +8,10 @@ help: ## Display this help
 fmt: ## Run go fmt against code
 	go fmt ./...
 
+.PHONY: fix
+fix: ## Run go fix against code
+	go fix ./...
+
 .PHONY: vet
 vet: ## Run go vet against code
 	go vet ./...
@@ -18,7 +22,7 @@ goimport:
 	goimports -w -local="kubevirt.io,github.com/kubevirt,github.com/kubevirt/hyperconverged-cluster-operator"  $(shell find . -type f -name '*.go' ! -path "*/vendor/*" ! -path "./_kubevirtci/*" ! -path "*zz_generated*" )
 
 .PHONY: test
-test: fmt vet goimport ## Run unit tests
+test: fix fmt vet goimport ## Run unit tests
 	go test ./pkg/... -coverprofile cover.out
 
 ENVTEST = $(shell pwd)/bin/setup-envtest

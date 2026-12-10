@@ -974,7 +974,7 @@ func TestAssetBooleanStringMismatch(t *testing.T) {
 			content = preprocessAssetTemplate(content)
 		}
 
-		for _, doc := range strings.Split(string(content), "\n---\n") {
+		for doc := range strings.SplitSeq(string(content), "\n---\n") {
 			doc = strings.TrimSpace(doc)
 			if doc == "" {
 				continue
