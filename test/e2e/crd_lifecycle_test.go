@@ -215,8 +215,7 @@ var _ = Describe("Dependency Opt-In Metric Tests", Ordered, func() {
 	It("should emit missing_dependency=0 and dependency_opted_in=1 after gate CRD is installed", func() {
 		By("installing NodeHealthCheck CRD")
 		nhcInstalledByTest = true
-		installCRDFromFile(nhcCRDFile)
-		waitForCRDEstablished(nhcCRDName)
+		installCRDAndWaitForOperatorRestart(nhcCRDFile, nhcCRDName)
 		reconcileStart := time.Now()
 		touchHCO()
 		waitForReconcileSucceeded(reconcileStart)
