@@ -33,6 +33,12 @@ Resolve a feature's assets through both the `assets` and `groups` fields in
 `always` and `opt-in` are the only install modes. A feature with `maturity`
 omitted is therefore not automatically GA; a single `opt-in` asset makes it DP.
 
+Only GA features may be configured without an opt-in gate. A DP or TP
+feature must keep every entry point behind an opt-in: `install: opt-in` on
+its assets and a matching `enablement` annotation in the feature entry.
+CodeRabbit labels a PR `non-ga-ungated` when the post-change catalog violates
+this rule.
+
 `framework.maturity` is a separate axis describing the autopilot framework
 itself. Never use it to classify an individual asset or feature.
 
