@@ -1,0 +1,308 @@
+name: Update CodeRabbit Schema
+
+on:
+  schedule:
+    # 07:30 CET (UTC+1) = 06:30 UTC
+    - cron: '30 6 * * *'
+  workflow_dispatch: {}
+
+# Serialize scheduled and manual runs; never cancel an in-progress run, so a
+# queued run can find and update the PR created by the preceding run.
+concurrency:
+  group: update-coderabbit-schema
+  cancel-in-progress: false
+
+jobs:
+  update-coderabbit-schema:
+    name: Check and vendor CodeRabbit schema updates from upstream
+    runs-on: ubuntu-latest
+    # Manual and scheduled runs both operate on the main baseline.
+    if: github.repository == 'openshift-virtualization/virt-platform-autopilot' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Generate a token for the automation GitHub App
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          # Push/PR must be attributed to the App, not GITHUB_TOKEN, so the PR's
+          # pull_request events can trigger the presubmit lanes. GitHub bars a
+          # GITHUB_TOKEN-authored PR from triggering further workflow runs.
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: true
+
+      - name: Resolve GitHub App bot identity
+        id: app-user
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          user_id=$(gh api "/users/${{ steps.app-token.outputs.app-slug }}[bot]" --jq .id)
+          echo "user-id=${user_id}" >> "${GITHUB_OUTPUT}"
+
+      - name: Verify vendored schema is up-to-date
+        id: verify
+        run: |
+          if make verify-coderabbit-schema; then
+            echo "up_to_date=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "up_to_date=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      # Labels are not proof of ownership: only consider open PRs from this
+      # repository, targeting main, from the automation branch namespace, and
+      # authored by the automation App. Emit the branch and number as data.
+      - name: Find trusted open schema automation PR
+        id: trusted_pr
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          pr=$(gh pr list --label "automated,coderabbit-schema" --state open \
+            --json number,headRefName,isCrossRepository,baseRefName,author \
+            --jq '[.[] | select(
+                      (.isCrossRepository | not)
+                      and .baseRefName == "main"
+                      and (.headRefName | startswith("auto/update-coderabbit-schema-"))
+                      and .author.login == (env.APP_SLUG + "[bot]")
+                    )][0] // {}')
+          echo "number=$(echo "$pr" | jq -r '.number // ""')" >> "${GITHUB_OUTPUT}"
+          echo "branch=$(echo "$pr" | jq -r '.headRefName // ""')" >> "${GITHUB_OUTPUT}"
+
+      # Upstream matches the pinned schema: any open automation PR proposing a
+      # change is superseded. Close it if it no longer differs from main.
+      - name: Close superseded schema automation PR
+        if: steps.verify.outputs.up_to_date == 'true' && steps.trusted_pr.outputs.branch != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_NUMBER: ${{ steps.trusted_pr.outputs.number }}
+          PR_BRANCH: ${{ steps.trusted_pr.outputs.branch }}
+        run: |
+          git fetch origin "$PR_BRANCH"
+          if git diff --quiet "origin/main...origin/$PR_BRANCH"; then
+            gh pr close "$PR_NUMBER" --comment \
+              "Closing as superseded: upstream CodeRabbit schema matches the vendored, reviewed copy on main; this PR no longer proposes any change."
+          else
+            echo "Open automation PR still proposes changes (including any .coderabbit.yaml migration); leaving it open."
+          fi
+
+      - name: Fetch and vendor the upstream schema
+        if: steps.verify.outputs.up_to_date == 'false'
+        run: make update-coderabbit-schema
+
+      - name: Detect changed schema files
+        if: steps.verify.outputs.up_to_date == 'false'
+        id: changes
+        run: |
+          changed_files=$(git diff --name-only -- 'scripts/coderabbit-schema-v3.json' 'scripts/check-coderabbit-config.py' | sort)
+          if [ -z "$changed_files" ]; then
+            echo "has_changes=false" >> "${GITHUB_OUTPUT}"
+          else
+            echo "has_changes=true" >> "${GITHUB_OUTPUT}"
+            changed_list=$(echo "$changed_files" | sed 's/^/- /')
+            new_digest=$(python3 -c "import re,sys; m=list(re.finditer(r'(?m)^SCHEMA_SHA256 = \"([0-9a-f]{64})\"$', open('scripts/check-coderabbit-config.py').read())); sys.exit('expected exactly one top-level SCHEMA_SHA256 assignment') if len(m) != 1 else print(m[0].group(1))")
+            {
+              echo "changed_list<<EOF"
+              echo "$changed_list"
+              echo "EOF"
+              echo "new_digest=$new_digest"
+            } >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Update existing PR branch
+        id: update_branch
+        if: steps.verify.outputs.up_to_date == 'false' && steps.changes.outputs.has_changes == 'true' && steps.trusted_pr.outputs.branch != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          APP_USER_ID: ${{ steps.app-user.outputs.user-id }}
+          PR_NUMBER: ${{ steps.trusted_pr.outputs.number }}
+          PR_BRANCH: ${{ steps.trusted_pr.outputs.branch }}
+          NEW_DIGEST: ${{ steps.changes.outputs.new_digest }}
+        run: |
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_USER_ID}+${APP_SLUG}[bot]@users.noreply.github.com"
+
+          tmpdir=$(mktemp -d)
+          cp scripts/coderabbit-schema-v3.json "$tmpdir/"
+          git checkout -- scripts/coderabbit-schema-v3.json scripts/check-coderabbit-config.py
+
+          git fetch origin "$PR_BRANCH"
+          git checkout "$PR_BRANCH"
+
+          # Preserve any checker edits on the PR branch: rewrite only the
+          # digest assignment, never the surrounding file. Stop if the branch
+          # checker does not carry a well-formed digest assignment.
+          NEW_DIGEST="$NEW_DIGEST" python3 - <<'PY'
+          import os, re, sys
+          path = "scripts/check-coderabbit-config.py"
+          with open(path) as handle:
+              source = handle.read()
+          matches = list(re.finditer(r'(?m)^SCHEMA_SHA256 = "[0-9a-f]{64}"$', source))
+          if len(matches) != 1:
+              sys.exit("error: expected exactly one top-level SCHEMA_SHA256 assignment on PR branch; refusing to modify the checker")
+          match = matches[0]
+          updated = source[:match.start()] + 'SCHEMA_SHA256 = "%s"' % os.environ["NEW_DIGEST"] + source[match.end():]
+          with open(path, "w") as handle:
+              handle.write(updated)
+          PY
+
+          cp "$tmpdir/coderabbit-schema-v3.json" scripts/coderabbit-schema-v3.json
+          rm -rf "$tmpdir"
+
+          # Validate the exact tree we are about to push; the push still
+          # happens so the PR branch stays fresh, but an invalid candidate is
+          # marked draft and never mergeable until fixed.
+          python3 -m pip install pyyaml jsonschema
+          set +e
+          branch_output=$(python3 scripts/check-coderabbit-config.py 2>&1)
+          branch_status=$?
+          set -e
+          echo "$branch_output"
+          if [ $branch_status -eq 0 ]; then
+            branch_valid=true
+          else
+            branch_valid=false
+          fi
+
+          # A known-invalid candidate must never be published while the PR is
+          # ready: convert to draft first (or confirm it already is) and only
+          # then push. If conversion fails, stop before pushing.
+          if [ "$branch_valid" != "true" ]; then
+            is_draft=$(gh pr view "$PR_NUMBER" --json isDraft --jq .isDraft)
+            if [ "$is_draft" != "true" ]; then
+              gh pr ready --undo "$PR_NUMBER"
+            fi
+          fi
+
+          changed_files=$(git diff --name-only -- 'scripts/coderabbit-schema-v3.json' 'scripts/check-coderabbit-config.py' | sort)
+          if [ -z "$changed_files" ]; then
+            echo "Existing PR already contains all current schema changes, nothing to add."
+            if [ "$branch_valid" != "true" ]; then
+              gh pr comment "$PR_NUMBER" --body "The updated schema candidate does not pass \`scripts/check-coderabbit-config.py\` on the PR branch; this PR is a draft and must not be merged until it does."
+            fi
+            exit 0
+          fi
+          commit_body=$(echo "$changed_files" | sed 's/^/- /')
+
+          git add scripts/coderabbit-schema-v3.json scripts/check-coderabbit-config.py
+          printf 'chore: update vendored CodeRabbit schema\n\nUpdated files:\n%s\n' "$commit_body" | git commit -s -F -
+          git push origin "$PR_BRANCH"
+
+          if [ "$branch_valid" != "true" ]; then
+            gh pr comment "$PR_NUMBER" --body "The updated schema candidate does not pass \`scripts/check-coderabbit-config.py\` on the PR branch; this PR is a draft and must not be merged until it does."
+          fi
+
+      - name: Create branch and open PR
+        if: steps.verify.outputs.up_to_date == 'false' && steps.changes.outputs.has_changes == 'true' && steps.trusted_pr.outputs.branch == ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          APP_USER_ID: ${{ steps.app-user.outputs.user-id }}
+          CHANGED_LIST: ${{ steps.changes.outputs.changed_list }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          branch="auto/update-coderabbit-schema-$(date -u +%Y%m%d)"
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_USER_ID}+${APP_SLUG}[bot]@users.noreply.github.com"
+
+          tmpdir=$(mktemp -d)
+          cp scripts/coderabbit-schema-v3.json scripts/check-coderabbit-config.py "$tmpdir/"
+          git checkout -- scripts/coderabbit-schema-v3.json scripts/check-coderabbit-config.py
+
+          # Reuse the day's automation branch if it already exists (e.g. a
+          # previous run pushed but failed before opening the PR), instead of
+          # creating an orphaned branch per attempt.
+          if git ls-remote --exit-code origin "$branch" > /dev/null 2>&1; then
+            git fetch origin "$branch"
+            git checkout "$branch"
+            cp "$tmpdir/coderabbit-schema-v3.json" scripts/coderabbit-schema-v3.json
+            cp "$tmpdir/check-coderabbit-config.py" scripts/check-coderabbit-config.py
+          else
+            git checkout -b "$branch"
+            cp "$tmpdir/coderabbit-schema-v3.json" scripts/coderabbit-schema-v3.json
+            cp "$tmpdir/check-coderabbit-config.py" scripts/check-coderabbit-config.py
+          fi
+          rm -rf "$tmpdir"
+
+          # Validate the final branch tree (after reusing or updating the
+          # daily branch); this result drives both the PR draft decision and
+          # the PR body. The strict PR lint remains an independent check.
+          python3 -m pip install pyyaml jsonschema
+          set +e
+          final_output=$(python3 scripts/check-coderabbit-config.py 2>&1)
+          final_status=$?
+          set -e
+          echo "$final_output"
+          if [ $final_status -eq 0 ]; then
+            CANDIDATE_VALID=true
+            VALIDATION_OUTPUT=""
+          else
+            CANDIDATE_VALID=false
+            VALIDATION_OUTPUT=$(echo "$final_output" | tail -20)
+          fi
+
+          changed_files=$(git diff --name-only -- 'scripts/coderabbit-schema-v3.json' 'scripts/check-coderabbit-config.py' | sort)
+          if [ -n "$changed_files" ]; then
+            commit_body=$(echo "$changed_files" | sed 's/^/- /')
+            git add scripts/coderabbit-schema-v3.json scripts/check-coderabbit-config.py
+            printf 'chore: update vendored CodeRabbit schema\n\nUpdated files:\n%s\n' "$commit_body" | git commit -s -F -
+          else
+            echo "Branch already contains the current schema update; reusing it."
+          fi
+
+          git push origin "$branch"
+
+          pr_body_file=$(mktemp)
+          cat > "$pr_body_file" << 'PRBODY_EOF'
+          ## Automated CodeRabbit Schema Update
+
+          This PR was opened automatically by the daily CodeRabbit schema sync workflow.
+
+          The upstream CodeRabbit schema differs from the vendored, reviewed copy. The schema diff and the SCHEMA_SHA256 re-pin are included below; review the diff carefully — it defines what the lint workflow validates.
+          PRBODY_EOF
+          printf '\n%s\n' "$CHANGED_LIST" >> "$pr_body_file"
+
+          if [ "$CANDIDATE_VALID" != "true" ]; then
+            cat >> "$pr_body_file" << 'PRBODY_EOF'
+
+          > **Warning: the updated schema does not pass `scripts/check-coderabbit-config.py`.**
+          > This PR is opened as a draft and must not be merged until validation passes.
+
+          PRBODY_EOF
+            printf '\n```\n%s\n```\n' "$VALIDATION_OUTPUT" >> "$pr_body_file"
+          fi
+
+          cat >> "$pr_body_file" << 'PRBODY_EOF'
+
+          ### How to verify
+
+          ```bash
+          make lint-coderabbit
+          make verify-coderabbit-schema
+          ```
+
+          ---
+          PRBODY_EOF
+          printf '*Generated by the [Update CodeRabbit Schema](%s) workflow.*\n' "$RUN_URL" >> "$pr_body_file"
+
+          draft_flag=()
+          if [ "$CANDIDATE_VALID" != "true" ]; then
+            draft_flag=(--draft)
+          fi
+
+          gh pr create \
+            --title "chore: update vendored CodeRabbit schema ($(date -u +%Y-%m-%d))" \
+            --body-file "$pr_body_file" \
+            --base main \
+            --head "$branch" \
+            --label "automated,coderabbit-schema" \
+            "${draft_flag[@]}"
+          rm -f "$pr_body_file"

@@ -10,12 +10,14 @@ checked here instead.
 Checks:
   1. Structure   - every label in a mutually exclusive group has instructions,
                    no duplicate label instructions.
-  2. Schema      - the file validates against the reviewed, pinned CodeRabbit
-                   schema for its declared `version`.
+  2. Schema      - the file validates against the reviewed CodeRabbit schema
+                   for its declared `version`. The schema is vendored at
+                   scripts/coderabbit-schema-v3.json so reviews can diff it;
+                   SCHEMA_SHA256 pins the reviewed content.
   3. Labels      - every label the config can apply, and every label it filters
                    on in auto_review.labels, exists in the repository.
 
-Schema and label checks need network access. Label checks use a GitHub token
+Label checks need network access. Label checks use a GitHub token
 when available and retry anonymously if authentication fails. When a
 prerequisite is missing the check is skipped with a warning; pass --strict
 (used in CI) to turn a skipped dependency into a failure. Infrastructure
@@ -29,6 +31,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -39,10 +42,11 @@ from yaml.resolver import BaseResolver
 
 CONFIG = ".coderabbit.yaml"
 SCHEMA_URL = "https://www.coderabbit.ai/integrations/schema.v{version}.json"
+SCHEMA_FILE = "scripts/coderabbit-schema-v3.json"
 DEFAULT_REPO = "openshift-virtualization/virt-platform-autopilot"
 TIMEOUT = 30
 SUPPORTED_VERSION = 3
-SCHEMA_SHA256 = "f83c5905348ef708c38608e064bc7196c157241bcb5c6a71645feac3d73a6347"
+SCHEMA_SHA256 = "5b3f28a94fb2eed9c6d4af5385529951a22cee56042cf014203910e07c2afd8c"
 
 errors = []
 warnings = []
@@ -194,8 +198,111 @@ def check_structure(config):
 
     return True
 
+def validate_upstream_schema(schema):
+    """Reject anything that is not a well-formed CodeRabbit v3 schema.
+
+    Structure checks only: the vendored, reviewed schema remains the
+    authority for content. Raises ValueError on mismatch.
+    """
+    if not isinstance(schema, dict):
+        raise ValueError("upstream schema is not a JSON object")
+    if schema.get("type") != "object":
+        raise ValueError("upstream schema 'type' is not 'object'")
+    properties = schema.get("properties")
+    if not isinstance(properties, dict) or "version" not in properties:
+        raise ValueError("upstream schema is missing properties.version")
+    version = properties["version"]
+    if not isinstance(version, dict) or version.get("const") != SUPPORTED_VERSION:
+        raise ValueError(
+            f"upstream schema is not a v{SUPPORTED_VERSION} schema "
+            f"(version const: {version.get('const') if isinstance(version, dict) else version!r})"
+        )
+    if "reviews" not in properties:
+        raise ValueError("upstream schema is missing properties.reviews")
+    try:
+        import jsonschema
+    except ImportError as exc:
+        raise ValueError("jsonschema is required to validate the upstream schema") from exc
+    try:
+        jsonschema.Draft202012Validator.check_schema(schema)
+    except jsonschema.SchemaError as exc:
+        raise ValueError(f"upstream schema is not a valid Draft 2020-12 schema: {exc.message}") from exc
+
+
+def fetch_upstream_schema():
+    url = SCHEMA_URL.format(version=SUPPORTED_VERSION)
+    with urllib.request.urlopen(url, timeout=TIMEOUT) as response:
+        schema_bytes = response.read()
+    schema = json.loads(schema_bytes)
+    validate_upstream_schema(schema)
+    return json.dumps(schema, indent=2, ensure_ascii=False).encode() + b"\n"
+
+
+def update_schema():
+    """Fetch the upstream schema into SCHEMA_FILE and re-pin SCHEMA_SHA256.
+
+    The change is not merged automatically: review the resulting
+    `git diff` (schema changes and the one-line hash bump) before committing.
+    Stages both files and restores the originals on any failure, so a failed
+    update never leaves a mismatched pair behind.
+    """
+    pretty = fetch_upstream_schema()
+    digest = hashlib.sha256(pretty).hexdigest()
+
+    with open(SCHEMA_FILE, "rb") as handle:
+        schema_before = handle.read()
+    with open(__file__) as handle:
+        source_before = handle.read()
+
+    matches = list(re.finditer(r'(?m)^SCHEMA_SHA256 = "[0-9a-f]{64}"$', source_before))
+    if len(matches) != 1:
+        raise RuntimeError(
+            f"expected exactly one top-level SCHEMA_SHA256 assignment with a 64-hex digest "
+            f"in {__file__}, found {len(matches)}; refusing to replace the checker"
+        )
+    match = matches[0]
+    updated = source_before[: match.start()] + f'SCHEMA_SHA256 = "{digest}"' + source_before[match.end():]
+
+    try:
+        with open(SCHEMA_FILE, "wb") as handle:
+            handle.write(pretty)
+        with open(__file__, "w") as handle:
+            handle.write(updated)
+    except OSError:
+        with open(SCHEMA_FILE, "wb") as handle:
+            handle.write(schema_before)
+        with open(__file__, "w") as handle:
+            handle.write(source_before)
+        raise
+
+    print(f"wrote {SCHEMA_FILE} and pinned SCHEMA_SHA256 = {digest}")
+    print(f"review `git diff {SCHEMA_FILE} {__file__}` before committing")
+
+
+def verify_upstream_schema():
+    """Exit 0 when local pin, vendored file, and upstream all agree."""
+    try:
+        with open(SCHEMA_FILE, "rb") as handle:
+            schema_bytes = handle.read()
+    except (FileNotFoundError, OSError) as exc:
+        print(f"could not read vendored schema {SCHEMA_FILE}: {exc}")
+        return 1
+    local_hash = hashlib.sha256(schema_bytes).hexdigest()
+    if local_hash != SCHEMA_SHA256:
+        print(f"vendored schema {SCHEMA_FILE} differs from SCHEMA_SHA256; review and re-pin")
+        return 1
+
+    pretty = fetch_upstream_schema()
+    upstream_hash = hashlib.sha256(pretty).hexdigest()
+    if upstream_hash != local_hash:
+        print(f"Vendored schema is out of date (upstream sha256: {upstream_hash})")
+        return 1
+    print("Vendored CodeRabbit schema matches upstream")
+    return 0
+
+
 def check_schema(config, strict):
-    """Validate the config against CodeRabbit's published schema."""
+    """Validate the config against the vendored, reviewed schema."""
     try:
         import jsonschema
     except ImportError:
@@ -203,26 +310,20 @@ def check_schema(config, strict):
         error(message) if strict else warn(message)
         return
 
-    url = SCHEMA_URL.format(version=SUPPORTED_VERSION)
     try:
-        with urllib.request.urlopen(url, timeout=TIMEOUT) as response:
-            schema_bytes = response.read()
+        with open(SCHEMA_FILE, "rb") as handle:
+            schema_bytes = handle.read()
         schema = json.loads(schema_bytes)
-    except (
-        urllib.error.URLError,
-        json.JSONDecodeError,
-        TimeoutError,
-        http.client.HTTPException,
-        OSError,
-    ) as exc:
-        infrastructure_failure(f"could not fetch {url} ({exc}), skipping schema validation")
+    except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+        error(f"could not read vendored schema {SCHEMA_FILE} ({exc})")
         return
 
     actual_hash = hashlib.sha256(schema_bytes).hexdigest()
     if actual_hash != SCHEMA_SHA256:
         error(
-            "CodeRabbit schema content differs from the reviewed SHA-256; "
-            "update SCHEMA_SHA256 only after reviewing the schema change"
+            f"vendored schema {SCHEMA_FILE} differs from the reviewed SHA-256; "
+            "review the diff and update SCHEMA_SHA256 only after reviewing it, "
+            "or run with --update-schema to fetch the upstream schema"
         )
         return
 
@@ -301,6 +402,16 @@ def check_labels(config, repo, strict):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--update-schema",
+        action="store_true",
+        help="fetch the upstream schema into SCHEMA_FILE for review, then exit",
+    )
+    parser.add_argument(
+        "--verify-upstream",
+        action="store_true",
+        help="exit 0 when the vendored schema matches upstream, 1 otherwise",
+    )
+    parser.add_argument(
         "--strict",
         action="store_true",
         help="treat a missing validation dependency as a failure",
@@ -311,6 +422,23 @@ def main():
         help="repository to check labels against (owner/repo)",
     )
     args = parser.parse_args()
+
+    if args.verify_upstream:
+        try:
+            return verify_upstream_schema()
+        except (urllib.error.URLError, json.JSONDecodeError, TimeoutError,
+                http.client.HTTPException, OSError, ValueError) as exc:
+            print(f"::error::could not verify upstream schema ({exc})", file=sys.stderr)
+            return 1
+
+    if args.update_schema:
+        try:
+            update_schema()
+        except (urllib.error.URLError, json.JSONDecodeError, TimeoutError,
+                http.client.HTTPException, OSError, ValueError, RuntimeError) as exc:
+            print(f"::error::could not update schema ({exc})", file=sys.stderr)
+            return 1
+        return 0
 
     try:
         with open(CONFIG) as handle:

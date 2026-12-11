@@ -263,6 +263,14 @@ lint-assets: ## Check for prohibited KubeletConfig usage in assets
 lint-coderabbit: ## Validate .coderabbit.yaml schema and referenced PR labels
 	@python3 scripts/check-coderabbit-config.py
 
+.PHONY: verify-coderabbit-schema
+verify-coderabbit-schema: ## Verify the vendored CodeRabbit schema matches upstream (for CI)
+	@python3 scripts/check-coderabbit-config.py --verify-upstream
+
+.PHONY: update-coderabbit-schema
+update-coderabbit-schema: ## Fetch and vendor the latest CodeRabbit schema, re-pinning the reviewed SHA
+	@python3 scripts/check-coderabbit-config.py --update-schema
+
 ##@ Local Development (Kind)
 
 CLUSTER_NAME ?= virt-platform-autopilot
