@@ -139,6 +139,9 @@ declare -a CRD_METADATA=(
     # OpenShift Monitoring
     "OpenShift Monitoring|AlertingRule|openshift/api|master|monitoring/v1/zz_generated.crd-manifests/0000_50_monitoring_01_alertingrules.crd.yaml|openshift/alertingrules-crd.yaml"
 
+    # OpenShift Logging
+    "OpenShift Logging|ClusterLogForwarder|openshift/cluster-logging-operator|master|config/crd/bases/observability.openshift.io_clusterlogforwarders.yaml|observability/observability.openshift.io_clusterlogforwarders.yaml"
+
     # Prometheus
     "Prometheus|PrometheusRule|prometheus-operator/kube-prometheus|main|manifests/setup/0prometheusruleCustomResourceDefinition.yaml|prometheus/monitoring.coreos.com_prometheusrules.yaml"
     "Prometheus|ServiceMonitor|prometheus-operator/kube-prometheus|main|manifests/setup/0servicemonitorCustomResourceDefinition.yaml|prometheus/monitoring.coreos.com_servicemonitors.yaml"

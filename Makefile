@@ -175,6 +175,18 @@ sync-kme-assets: ## Sync kubevirt-metrics-exporter assets from kubevirt-metrics-
 verify-kme-assets: ## Verify kubevirt-metrics-exporter assets match kubevirt-metrics-exporter (for CI)
 	@hack/sync-kme-assets.sh --verify
 
+.PHONY: sync-audit-dashboard
+sync-audit-dashboard: ## Sync the audit dashboard from the latest upstream file revision
+	@python3 hack/sync_audit_dashboard.py
+
+.PHONY: verify-audit-dashboard
+verify-audit-dashboard: ## Verify the audit dashboard against its recorded upstream commit
+	@python3 hack/sync_audit_dashboard.py --verify
+
+.PHONY: test-audit-dashboard-sync
+test-audit-dashboard-sync: ## Test audit dashboard synchronization without network access
+	@python3 -B -m unittest discover -s hack -p 'test_sync_audit_dashboard.py'
+
 .PHONY: validate-crds
 validate-crds: ## Validate CRDs can be loaded (parser check)
 	@echo "Validating CRDs can be parsed..."

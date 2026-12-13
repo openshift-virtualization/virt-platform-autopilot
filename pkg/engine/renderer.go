@@ -28,6 +28,8 @@ import (
 
 	sprig "github.com/Masterminds/sprig/v3"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -470,26 +472,30 @@ func (r *Renderer) crdEnumFunc() func(string, string) []string {
 }
 
 // crdHasEnumFunc returns a function that checks if a CRD enum contains a value
-func (r *Renderer) crdHasEnumFunc() func(string, string, string) bool {
-	return func(crdName, fieldPath, value string) bool {
+func (r *Renderer) crdHasEnumFunc() func(string, string, string) (bool, error) {
+	return func(crdName, fieldPath, value string) (bool, error) {
 		if r.client == nil {
-			return false
+			return false, nil
 		}
 
 		// Fetch the CRD
 		crd := &apiextensionsv1.CustomResourceDefinition{}
 		if err := r.client.Get(context.Background(), types.NamespacedName{Name: crdName}, crd); err != nil {
-			return false
+			if apierrors.IsNotFound(err) || meta.IsNoMatchError(err) {
+				return false, nil
+			}
+			return false, fmt.Errorf("read CustomResourceDefinition %s: %w", crdName, err)
 		}
 
 		// Extract enum values from the field path
 		enums, err := extractCRDEnum(crd, fieldPath)
 		if err != nil {
-			return false
+			logf.Log.WithName("crdHasEnum").V(2).Info("could not extract CRD enum, treating capability as unsupported", "crd", crdName, "fieldPath", fieldPath, "cause", err)
+			return false, nil
 		}
 
 		// Check if value is in enums
-		return slices.Contains(enums, value)
+		return slices.Contains(enums, value), nil
 	}
 }
 
@@ -514,6 +520,9 @@ func extractCRDEnum(crd *apiextensionsv1.CustomResourceDefinition, fieldPath str
 	parts := splitFieldPath(fieldPath)
 
 	for _, part := range parts {
+		if current.Type == "array" && current.Items != nil && current.Items.Schema != nil {
+			current = current.Items.Schema
+		}
 		if current.Properties == nil {
 			return nil, fmt.Errorf("no properties found at path %s", part)
 		}

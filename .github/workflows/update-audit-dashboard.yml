@@ -1,0 +1,106 @@
+name: Update Audit Dashboard
+
+on:
+  schedule:
+    - cron: '30 6 * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: update-audit-dashboard
+  cancel-in-progress: false
+
+jobs:
+  update-audit-dashboard:
+    name: Sync the upstream OCP Audit Log Viewer
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.repository == 'openshift-virtualization/virt-platform-autopilot' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Generate a token for the automation GitHub App
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+
+      - name: Checkout main
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Test the updater and sync the dashboard
+        run: |
+          make test-audit-dashboard-sync
+          make sync-audit-dashboard
+
+      - name: Detect dashboard changes
+        id: changes
+        run: |
+          if git diff --quiet -- assets/active/logging/ocp-audit-log-viewer.upstream.yaml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Go
+        if: steps.changes.outputs.changed == 'true'
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Validate the updated dashboard
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          make verify-audit-dashboard
+          go test ./pkg/engine -run 'TestAudit|TestMonitoringUIPlugin$' -count=1
+          make test-integration
+
+      - name: Open or update the dashboard sync PR
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          branch=auto/update-audit-dashboard
+          asset=assets/active/logging/ocp-audit-log-viewer.upstream.yaml
+          base_sha=$(git rev-parse HEAD)
+          remote_sha=$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)
+          remote_base=
+          previous=$(mktemp)
+          trap 'rm -f "$previous"' EXIT
+          if [ -n "$remote_sha" ]; then
+            git fetch origin "$remote_sha"
+            remote_base=$(git show -s --format=%P "$remote_sha")
+            git show "$remote_sha:$asset" > "$previous"
+          fi
+
+          if [ "$remote_base" != "$base_sha" ] || ! cmp -s "$previous" "$asset"; then
+            user_id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)
+            git config user.name "${APP_SLUG}[bot]"
+            git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+            git switch --create "$branch"
+            git add "$asset"
+            git commit -s -m "chore: sync audit dashboard from upstream"
+            # This bot-owned branch is regenerated from main. The lease prevents
+            # overwriting changes pushed after the remote revision was read.
+            git push --force-with-lease="refs/heads/$branch:$remote_sha" origin "HEAD:refs/heads/$branch"
+          fi
+
+          existing_pr=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$existing_pr" ]; then
+            gh pr create \
+              --base main \
+              --head "$branch" \
+              --label automated \
+              --title "chore: sync audit dashboard from upstream" \
+              --body "Refresh the pinned OCP Audit Log Viewer from perses/community-mixins, preserving the local Resource-query correction when needed.
+
+          Rendering and integration checks passed before publication. Review COO and Loki plugin compatibility before merging."
+          fi

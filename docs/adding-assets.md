@@ -544,7 +544,7 @@ The following helper functions are available in templates:
 - `crdExists "apiVersion"` - Check if CRD is installed
 - `objectField "apiVersion" "Kind" "namespace" "name" "field" "subfield"` - Read a string field using literal path segments (for example, `"data" "config.yaml"`). Returns `""` when the API kind is unavailable or the object/field is missing; other read and field-type errors fail rendering. It does not configure a watch for the referenced object, so changes are observed only on the next existing reconciliation trigger.
 - `defaultStorageClass` - Select the newest default StorageClass, with alphabetical name tie-breaking; fails rendering if none exists or discovery fails. Typed StorageClass reads use the cache, with a label-selector exemption for externally managed classes.
-- `crdHasEnum "crdName" "fieldPath" "enumValue"` - Check if CRD schema has enum value
+- `crdHasEnum "crdName" "fieldPath" "enumValue"` - Check if the storage-version CRD schema has an enum value. Dot-separated paths traverse array items, for example `spec.outputs.lokiStack.dataModel`. Returns false for missing CRDs, fields, or offline rendering; API read errors fail rendering.
 - `prometheusRuleHasRecordingRule "namespace" "name" "recordName"` - Check PrometheusRule
 
 Without a Kubernetes reader (offline rendering), `objectField` and
