@@ -73,6 +73,23 @@ oc get clusterlogforwarder instance -n openshift-logging
 oc get pvc -n openshift-logging
 ```
 
+## Audit dashboard
+
+With both logging opt-ins enabled and the required CRDs installed, Autopilot
+adds the **OCP Audit Log Viewer** and its `loki-audit` datasource in the HCO
+namespace. Deployment does not wait for LokiStack or ClusterLogForwarder
+readiness. Queries may return no data or backend errors until logging is ready.
+
+Requires Cluster Observability Operator with Loki log-query support. Autopilot
+enables Perses through `spec.monitoring.perses.enabled: true` on the `monitoring`
+UIPlugin, respecting user overrides. Users need permission to read audit logs;
+no additional dashboard opt-in or credentials are needed.
+
+Audit logs use a separate `Otel` output with its required tech-preview annotation
+when supported. Application and infrastructure logging stay unchanged. Older
+Logging Operators keep legacy audit collection. The dashboard queries Otel
+audit logs and will not show legacy ViaQ logs; historical logs are not converted.
+
 ## Troubleshooting
 
 The examples below assume the default operator and HCO namespace, `openshift-cnv`.
@@ -172,6 +189,12 @@ roles. Do not work around these failures by granting Autopilot `cluster-admin`
 or unrestricted `bind` permissions.
 
 ### Resources exist but logging is not ready
+
+Verify audit ingestion after an upgrade switches forwarding to `Otel`. If the
+Logging Operator rejects that output, the dashboard remains deployed but
+Autopilot does not roll back forwarding. Use the ClusterLogForwarder's
+`platform.kubevirt.io/patch` override to restore the previous ViaQ outputs and
+audit pipeline references.
 
 Autopilot successfully applying an object does not guarantee that the logging
 operators can make it ready. Inspect their status and PVC provisioning:

@@ -314,7 +314,12 @@
         "Loki Operator",
         "Red Hat OpenShift Logging Operator"
       ],
+      "recommended": [
+        "Cluster Observability Operator"
+      ],
       "assets": [
+        "logging-audit-dashboard",
+        "logging-audit-datasource",
         "logging-collector",
         "logging-collector-crb-application",
         "logging-collector-crb-audit",
@@ -337,7 +342,9 @@
             "logging-collector-crb-writer",
             "logging-collector-sa",
             "logging-lokistack",
-            "logging-ui-plugin"
+            "logging-ui-plugin",
+            "logging-audit-datasource",
+            "logging-audit-dashboard"
           ]
         },
         {
@@ -346,7 +353,9 @@
           "annotation": "platform.kubevirt.io/enable-audit-logging",
           "value": "true",
           "assets": [
-            "logging-collector-crb-audit"
+            "logging-collector-crb-audit",
+            "logging-audit-datasource",
+            "logging-audit-dashboard"
           ]
         }
       ]

@@ -1,9 +1,17 @@
 {{- $auditEnabled := hasAnnotation .HCO.Object "platform.kubevirt.io/enable-audit-logging" "true" }}
+{{- $auditOTLP := false }}
+{{- if $auditEnabled }}
+{{- $auditOTLP = crdHasEnum "clusterlogforwarders.observability.openshift.io" "spec.outputs.lokiStack.dataModel" "Otel" }}
+{{- end }}
 apiVersion: observability.openshift.io/v1
 kind: ClusterLogForwarder
 metadata:
   name: instance
   namespace: openshift-logging
+{{- if $auditOTLP }}
+  annotations:
+    observability.openshift.io/tech-preview-otlp-output: "enabled"
+{{- end }}
 spec:
   serviceAccount:
     name: collector
@@ -21,6 +29,22 @@ spec:
         ca:
           key: service-ca.crt
           configMapName: openshift-service-ca.crt
+    {{- if $auditOTLP }}
+    - name: audit-lokistack
+      type: lokiStack
+      lokiStack:
+        target:
+          name: logging-loki
+          namespace: openshift-logging
+        dataModel: Otel
+        authentication:
+          token:
+            from: serviceAccount
+      tls:
+        ca:
+          key: service-ca.crt
+          configMapName: openshift-service-ca.crt
+    {{- end }}
   filters:
     - name: drop-debug-infra
       type: drop
@@ -85,5 +109,9 @@ spec:
         - audit-drop-system-users
         - audit-drop-noisy-verbs
       outputRefs:
+        {{- if $auditOTLP }}
+        - audit-lokistack
+        {{- else }}
         - default-lokistack
+        {{- end }}
     {{- end }}

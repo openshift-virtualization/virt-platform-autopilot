@@ -271,3 +271,21 @@ All files are copied 1:1 from KME `deploy/` except the DaemonSet:
 | `deploy/base/daemonset.yaml` | `kubevirt-metrics-exporter.yaml.tpl` |
 
 After changing KME `deploy/`, run `make sync-kme-assets` in autopilot and commit the result.
+
+## Sync the Audit Dashboard
+
+`make sync-audit-dashboard` imports the latest OCP Audit Log Viewer file revision
+from `perses/community-mixins` main and records its commit in the snapshot.
+`make verify-audit-dashboard` checks that recorded commit, not mutable upstream
+HEAD. `make test-audit-dashboard-sync` runs the updater's offline regression tests.
+To regenerate a specific pin, use
+`python3 hack/sync_audit_dashboard.py --ref=<full-commit-sha>`.
+
+The daily **Update Audit Dashboard** workflow runs at 06:30 UTC, validates rendering
+and API compatibility, and opens or refreshes one PR on the bot-owned
+`auto/update-audit-dashboard` branch when the snapshot or its main base changes.
+It uses the existing `AUTOMATION_APP_ID` and
+`AUTOMATION_APP_PRIVATE_KEY` secrets so PR checks run normally. Review compatibility
+before merging; installed clusters receive updates through an operator upgrade.
+The sync preserves the nested Resource-query correction until upstream includes it
+and fails if that query changes unexpectedly.

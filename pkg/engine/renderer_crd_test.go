@@ -17,11 +17,19 @@ limitations under the License.
 package engine
 
 import (
+	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	"github.com/kubevirt/virt-platform-autopilot/pkg/assets"
 	pkgcontext "github.com/kubevirt/virt-platform-autopilot/pkg/context"
@@ -72,27 +80,34 @@ func TestCRDIntrospectionFunctions(t *testing.T) {
 
 	t.Run("crdHasEnum returns true for existing value", func(t *testing.T) {
 		funcMap := renderer.customFuncMap()
-		crdHasEnumFunc := funcMap["crdHasEnum"].(func(string, string, string) bool)
+		crdHasEnumFunc := funcMap["crdHasEnum"].(func(string, string, string) (bool, error))
 
-		if !crdHasEnumFunc("kubedeschedulers.operator.openshift.io", "spec.profiles", "KubeVirtRelieveAndMigrate") {
-			t.Error("Expected KubeVirtRelieveAndMigrate to be in enum")
+		if found, err := crdHasEnumFunc("kubedeschedulers.operator.openshift.io", "spec.profiles", "KubeVirtRelieveAndMigrate"); err != nil || !found {
+			t.Errorf("Expected KubeVirtRelieveAndMigrate to be in enum: %v", err)
 		}
 
-		if !crdHasEnumFunc("kubedeschedulers.operator.openshift.io", "spec.profiles", "DevKubeVirtRelieveAndMigrate") {
-			t.Error("Expected DevKubeVirtRelieveAndMigrate to be in enum")
+		if found, err := crdHasEnumFunc("kubedeschedulers.operator.openshift.io", "spec.profiles", "DevKubeVirtRelieveAndMigrate"); err != nil || !found {
+			t.Errorf("Expected DevKubeVirtRelieveAndMigrate to be in enum: %v", err)
 		}
 
-		if !crdHasEnumFunc("kubedeschedulers.operator.openshift.io", "spec.profiles", "LongLifecycle") {
-			t.Error("Expected LongLifecycle to be in enum")
+		if found, err := crdHasEnumFunc("kubedeschedulers.operator.openshift.io", "spec.profiles", "LongLifecycle"); err != nil || !found {
+			t.Errorf("Expected LongLifecycle to be in enum: %v", err)
 		}
 	})
 
 	t.Run("crdHasEnum returns false for non-existing value", func(t *testing.T) {
 		funcMap := renderer.customFuncMap()
-		crdHasEnumFunc := funcMap["crdHasEnum"].(func(string, string, string) bool)
+		crdHasEnumFunc := funcMap["crdHasEnum"].(func(string, string, string) (bool, error))
 
-		if crdHasEnumFunc("kubedeschedulers.operator.openshift.io", "spec.profiles", "NonExistentProfile") {
-			t.Error("Expected NonExistentProfile to not be in enum")
+		if found, err := crdHasEnumFunc("kubedeschedulers.operator.openshift.io", "spec.profiles", "NonExistentProfile"); err != nil || found {
+			t.Errorf("Expected NonExistentProfile to not be in enum: %v", err)
+		}
+	})
+
+	t.Run("missing schema fields are unsupported capabilities", func(t *testing.T) {
+		found, err := renderer.crdHasEnumFunc()(crd.Name, "spec.missing", "Otel")
+		if err != nil || found {
+			t.Fatalf("missing field: found=%t, error=%v", found, err)
 		}
 	})
 
@@ -165,6 +180,65 @@ needsCustomization: true
 			t.Errorf("Expected profile to be '%s', got: '%s'", expected, result)
 		}
 	})
+}
+
+func TestCRDHasEnumReadFailures(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		readErr error
+		wantErr bool
+	}{
+		{
+			name:    "missing CRD",
+			readErr: apierrors.NewNotFound(schema.GroupResource{Resource: "customresourcedefinitions"}, "test"),
+		},
+		{
+			name:    "missing API mapping",
+			readErr: &meta.NoKindMatchError{GroupKind: schema.GroupKind{Group: apiextensionsv1.GroupName, Kind: "CustomResourceDefinition"}},
+		},
+		{
+			name:    "forbidden",
+			readErr: apierrors.NewForbidden(schema.GroupResource{Resource: "customresourcedefinitions"}, "test", errors.New("denied")),
+			wantErr: true,
+		},
+		{
+			name:    "transport failure",
+			readErr: errors.New("connection refused"),
+			wantErr: true,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			reader := fake.NewClientBuilder().WithInterceptorFuncs(interceptor.Funcs{
+				Get: func(context.Context, client.WithWatch, client.ObjectKey, client.Object, ...client.GetOption) error {
+					return tt.readErr
+				},
+			}).Build()
+			renderer := NewRenderer(assets.NewLoader())
+			renderer.SetClient(reader)
+			_, err := renderer.renderTemplate("capability", `{{ crdHasEnum "test" "spec.outputs.lokiStack.dataModel" "Otel" }}`, &pkgcontext.RenderContext{})
+			if !tt.wantErr {
+				if err != nil {
+					t.Fatalf("missing capability should not fail rendering: %v", err)
+				}
+				return
+			}
+			if !errors.Is(err, tt.readErr) || !strings.Contains(err.Error(), "read CustomResourceDefinition test") {
+				t.Fatalf("expected contextual read failure, got %v", err)
+			}
+		})
+	}
+}
+
+func TestExtractCRDEnumStorageVersion(t *testing.T) {
+	crd := createTestKubeDeschedulerCRD([]string{"current"})
+	oldVersion := createTestKubeDeschedulerCRD([]string{"obsolete"}).Spec.Versions[0]
+	oldVersion.Name = "v1beta1"
+	oldVersion.Storage = false
+	crd.Spec.Versions = append([]apiextensionsv1.CustomResourceDefinitionVersion{oldVersion}, crd.Spec.Versions...)
+	values, err := extractCRDEnum(crd, "spec.profiles")
+	if err != nil || len(values) != 1 || values[0] != "current" {
+		t.Fatalf("expected storage-version enum, got %v, error=%v", values, err)
+	}
 }
 
 // createTestKubeDeschedulerCRD creates a fake KubeDescheduler CRD for testing

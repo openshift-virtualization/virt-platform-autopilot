@@ -24,5 +24,8 @@ jobs:
           go mod tidy
           make test
 
+      - name: Test audit dashboard synchronization
+        run: make test-audit-dashboard-sync
+
       - name: Build all Go packages
         run: go build ./...

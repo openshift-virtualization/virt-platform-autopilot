@@ -55,6 +55,9 @@ jobs:
       - name: Verify feature status is up-to-date
         run: make verify-feature-status
 
+      - name: Verify audit dashboard against its pinned source
+        run: make verify-audit-dashboard
+
       # Save PR number so the comment workflow (running with write access in the
       # base-repo context) can look it up — artifact is the only safe channel
       # across the pull_request / workflow_run boundary for fork PRs.

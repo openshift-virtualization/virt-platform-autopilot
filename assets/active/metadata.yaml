@@ -454,6 +454,38 @@ assets:
         key: platform.kubevirt.io/enable-logging
         value: "true"
 
+  - name: logging-audit-datasource
+    group: audit-logging
+    gate_crd: clusterlogforwarders.observability.openshift.io
+    path: active/logging/audit-datasource.yaml.tpl
+    phase: 1
+    install: opt-in
+    component: PersesDatasource
+    reconcile_order: 4
+    conditions:
+      - type: annotation
+        key: platform.kubevirt.io/enable-logging
+        value: "true"
+      - type: annotation
+        key: platform.kubevirt.io/enable-audit-logging
+        value: "true"
+
+  - name: logging-audit-dashboard
+    group: audit-logging
+    gate_crd: persesdatasources.perses.dev
+    path: active/logging/audit-dashboard.yaml.tpl
+    phase: 1
+    install: opt-in
+    component: PersesDashboard
+    reconcile_order: 5
+    conditions:
+      - type: annotation
+        key: platform.kubevirt.io/enable-logging
+        value: "true"
+      - type: annotation
+        key: platform.kubevirt.io/enable-audit-logging
+        value: "true"
+
   # Phase 1: Auto-enabled when Descheduler CRD is present (soft dependency)
   - name: descheduler-loadaware
     path: active/descheduler/recommended.yaml.tpl
@@ -1387,6 +1419,8 @@ features:
     requires:
       - Loki Operator
       - Red Hat OpenShift Logging Operator
+    recommended:
+      - Cluster Observability Operator
     enablement:
       - id: logging
         label: Enable logging
@@ -1400,11 +1434,13 @@ features:
           - logging-collector-sa
           - logging-lokistack
           - logging-ui-plugin
+          - logging-audit-datasource
+          - logging-audit-dashboard
       - id: audit-logging
         label: Collect audit logs
         annotation: platform.kubevirt.io/enable-audit-logging
         value: "true"
-        assets: [logging-collector-crb-audit]
+        assets: [logging-collector-crb-audit, logging-audit-datasource, logging-audit-dashboard]
 
   - name: Incident Detection
     id: incident-detection
