@@ -1,0 +1,5 @@
+# Prow/OWNERS hierarchy for the logging assets.
+# Approvals here apply only to PRs whose changes are confined to this
+# directory; root OWNERS approvers remain valid for every PR.
+approvers:
+  - sradco

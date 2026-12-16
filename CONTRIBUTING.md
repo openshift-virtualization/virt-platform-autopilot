@@ -168,6 +168,8 @@ one outcome: any mismatch wins; otherwise any unresolved comparison is
 `release-type-unverified`; `release-type-verified` requires every comparison to
 match.
 
+Automatic review is skipped only for pull requests labeled `do-not-merge/work-in-progress` or `crds` (the CRD sync, which only refreshes the pinned CRD collection under `test/crds/`). Automation alone never suppresses review: automated PRs such as the audit dashboard sync are reviewed like any other change, including the merge-risk evaluation behind the `low-risk`/`standard-risk`/`high-risk` labels.
+
 Add `do-not-merge/work-in-progress` to skip automatic review while iterating.
 
 ### Contributor compliance with Developer Certificate of Origin (DCO)
