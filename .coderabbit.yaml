@@ -93,6 +93,10 @@ reviews:
         field on the corresponding Jira epic must match: Dev Preview for DP,
         Tech Preview for TP, GA for GA.
 
+        State explicitly when the post-change catalog lets a non-GA (DP or TP)
+        feature be configured without an opt-in gate: only GA features may.
+        Name the feature and the offending asset or removed gate.
+
         For a maturity transition or a newly introduced GA feature that cites a
         CNV-<number>, attempt to read only the public Jira page at
         https://redhat.atlassian.net/browse/CNV-<number>. Use it directly only
@@ -169,6 +173,26 @@ reviews:
               Jira key matching CNV-<number>. These changes require a Jira
               reference so the Epic Release Type can be checked. Never apply to
               PRs authored by bots or labeled automated.
+          - label: "non-ga-ungated"
+            instructions: >-
+              Apply when the complete post-change catalog lets a feature whose
+              derived maturity is DP or TP be configured without an opt-in
+              gate. A feature is non-GA when it declares maturity dp or tp,
+              or when any asset resolved through its assets and groups fields
+              has install: opt-in. Only GA features (maturity omitted and
+              every resolved asset install: always) may be configured without
+              an opt-in gate. Apply when the PR sets an asset belonging to a
+              non-GA feature to install: always, removes or weakens the
+              feature's enablement annotation gate, removes the opt-in
+              conditions or install: opt-in mode from its assets, or
+              introduces a non-GA feature whose assets are partly or wholly
+              install: always. Resolve feature membership through both the
+              assets and groups fields. Do not apply only when both hold: every
+              asset resolved through the feature's assets and groups fields has
+              install: opt-in, and the feature remains fully gated behind an
+              opt-in annotation. An opt-in annotation alone does not exclude the
+              label when any resolved asset uses install: always. Do not apply
+              when the affected feature is GA.
           - label: "graduation"
             instructions: >-
               Apply when the PR changes the derived maturity of any feature in
