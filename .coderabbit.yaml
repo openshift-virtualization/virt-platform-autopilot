@@ -57,8 +57,10 @@ reviews:
     incremental_review: true
     labels:
       # Skip WIP PRs and the CRD sync bot, whose PRs only touch the pinned
-      # CRD collection. KME sync PRs are deliberately not skipped: they rewrite
-      # assets/active/metadata.yaml and so must still be reviewed and labelled.
+      # CRD collection under test/crds/. All other automation PRs (audit
+      # dashboard sync, KME sync, CodeRabbit schema updates) are deliberately
+      # reviewed, including the merge-risk evaluation: the `automated` label
+      # alone must never suppress review.
       - "!do-not-merge/work-in-progress"
       - "!crds"
 
