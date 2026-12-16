@@ -83,6 +83,15 @@ test/crds/
 - Local: `openshift/alertingrules-crd.yaml`
 
 
+### OpenShift Logging
+
+**ClusterLogForwarder**
+- Repository: https://github.com/openshift/cluster-logging-operator
+- Branch: `master`
+- Path: `config/crd/bases/observability.openshift.io_clusterlogforwarders.yaml`
+- Local: `observability/observability.openshift.io_clusterlogforwarders.yaml`
+
+
 ### Prometheus
 
 **PrometheusRule**
