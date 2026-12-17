@@ -30,6 +30,7 @@ import (
 	"github.com/kubevirt/virt-platform-autopilot/pkg/assets"
 	pkgcontext "github.com/kubevirt/virt-platform-autopilot/pkg/context"
 	"github.com/kubevirt/virt-platform-autopilot/pkg/overrides"
+	"github.com/kubevirt/virt-platform-autopilot/pkg/status"
 )
 
 const (
@@ -49,10 +50,100 @@ const (
 // singleton policy and how many file/unit entries changed.
 func (p *Patcher) ReconcileNodeDisruptionPolicies(ctx context.Context, allAssets []assets.AssetMetadata, active map[string]bool, pruneTombstoneActions bool, renderCtx *pkgcontext.RenderContext) (bool, int, error) {
 	desired, allowCreate, err := p.aggregateNodeDisruptionPolicies(allAssets, active, pruneTombstoneActions, renderCtx)
-	if err != nil || desired == nil {
+	if err != nil {
+		// Only policies with an active dependent took part in the aggregation;
+		// reporting the rest as failed would blame assets this round never read.
+		p.observeNodeDisruptionPolicyAssets(activeNodeDisruptionPolicyAssets(allAssets, active), nodeDisruptionPolicyStatusObject(), "applyFailed", status.AssetReasonNodeDisruptionPolicyAggregationFail, renderCtx)
 		return false, 0, err
 	}
-	return p.reconcileAggregateNodeDisruptionPolicy(ctx, desired, allowCreate)
+	if desired == nil {
+		p.observeNodeDisruptionPolicyAssets(nodeDisruptionPolicyAssets(allAssets), nodeDisruptionPolicyStatusObject(), "excluded", status.AssetReasonRootExclusion, renderCtx)
+		return false, 0, nil
+	}
+	applied, tombstoneSafe, changes, err := p.reconcileAggregateNodeDisruptionPolicy(ctx, desired, allowCreate)
+	// Reconciliation success and tombstone-deletion safety are different
+	// questions: an ignore-fields override keeps dependent tombstones pending
+	// while the policy itself is still reconciled and owned. Report the
+	// observed state from the former, and return the latter to the caller.
+	state, reason := "synced", ""
+	if err != nil {
+		state, reason = "applyFailed", status.AssetReasonNodeDisruptionPolicyApplyFail
+	} else if !applied {
+		state, reason = "unmanaged", status.AssetReasonUserOptOut
+	}
+	p.observeNodeDisruptionPolicyAssets(activeNodeDisruptionPolicyAssets(allAssets, active), desired, state, reason, renderCtx)
+	return tombstoneSafe, changes, err
+}
+
+// MarkNodeDisruptionPolicyAssetsPending records that active policy sidecars
+// were intentionally skipped for this reconcile. The singleton must never be
+// partially reconciled when one policy template is unavailable, but retaining
+// a prior synced observation would falsely claim a current successful apply.
+func (p *Patcher) MarkNodeDisruptionPolicyAssetsPending(allAssets []assets.AssetMetadata, active map[string]bool, renderCtx *pkgcontext.RenderContext) {
+	p.observeNodeDisruptionPolicyAssets(activeNodeDisruptionPolicyAssets(allAssets, active), nodeDisruptionPolicyStatusObject(), "staged", status.AssetReasonNodeDisruptionPolicyPending, renderCtx)
+}
+
+func (p *Patcher) observeNodeDisruptionPolicyAssets(policyAssets []assets.AssetMetadata, object *unstructured.Unstructured, state, reason string, renderCtx *pkgcontext.RenderContext) {
+	for _, asset := range policyAssets {
+		if !asset.OmitFromGolden {
+			if sidecar, err := p.renderNodeDisruptionPolicySidecar(&asset, renderCtx); err == nil && sidecar != nil {
+				status.DefaultStore.SetGolden(asset.Name, sidecar)
+			}
+		}
+		status.DefaultStore.ObserveSharedAsset(asset.Name, object, state, reason, "spec.nodeDisruptionPolicy")
+	}
+}
+
+func (p *Patcher) renderNodeDisruptionPolicySidecar(policyAsset *assets.AssetMetadata, renderCtx *pkgcontext.RenderContext) (*unstructured.Unstructured, error) {
+	if renderCtx == nil {
+		return nil, nil
+	}
+	want, err := p.renderNodeDisruptionPolicy(policyAsset, renderCtx)
+	if err != nil || want == nil {
+		return nil, err
+	}
+	return &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": machineConfigurationAPIVersion,
+		"kind":       machineConfigurationKind,
+		"metadata":   map[string]any{"name": machineConfigurationName},
+		"spec":       map[string]any{"nodeDisruptionPolicy": want},
+	}}, nil
+}
+
+func nodeDisruptionPolicyStatusObject() *unstructured.Unstructured {
+	object := &unstructured.Unstructured{}
+	object.SetAPIVersion(machineConfigurationAPIVersion)
+	object.SetKind(machineConfigurationKind)
+	object.SetName(machineConfigurationName)
+	return object
+}
+
+func nodeDisruptionPolicyAssets(allAssets []assets.AssetMetadata) []assets.AssetMetadata {
+	active := make(map[string]bool, len(allAssets))
+	for _, asset := range allAssets {
+		active[asset.Name] = true
+	}
+	return activeNodeDisruptionPolicyAssets(allAssets, active)
+}
+
+func activeNodeDisruptionPolicyAssets(allAssets []assets.AssetMetadata, active map[string]bool) []assets.AssetMetadata {
+	seen := map[string]bool{}
+	var out []assets.AssetMetadata
+	for _, asset := range allAssets {
+		if asset.NodeDisruptionPolicy == nil || asset.NodeDisruptionPolicy.PolicyAsset() == nil || !active[asset.Name] {
+			continue
+		}
+		policy := asset.NodeDisruptionPolicy.PolicyAsset()
+		// Selection deliberately follows the dependents, not the companion's own
+		// active state: a policy companion is opt-in without conditions, so it is
+		// never in the active set even while its entries are aggregated and
+		// applied through an active dependent.
+		if !seen[policy.Name] {
+			seen[policy.Name] = true
+			out = append(out, *policy)
+		}
+	}
+	return out
 }
 
 // reconcileAggregateNodeDisruptionPolicy deliberately retains the live
@@ -61,50 +152,52 @@ func (p *Patcher) ReconcileNodeDisruptionPolicies(ctx context.Context, allAssets
 // singleton, so mode: unmanaged and ignore-fields must have the same meaning
 // as they do for ordinary assets. JSON patches are not allowed for this
 // node-level API, just as they are not allowed for MachineConfig.
-// The second return value is the number of file/unit entry changes so callers
-// can log after other assets without changing apply order.
-func (p *Patcher) reconcileAggregateNodeDisruptionPolicy(ctx context.Context, desired *unstructured.Unstructured, allowCreate bool) (bool, int, error) {
+//
+// It returns whether Autopilot reconciled the policy (applied), whether a
+// dependent MachineConfig tombstone may be released (tombstoneSafe, which an
+// ignore-fields override withholds even from a successful apply), and the
+// number of file/unit entry changes so callers can log after other assets
+// without changing apply order.
+func (p *Patcher) reconcileAggregateNodeDisruptionPolicy(ctx context.Context, desired *unstructured.Unstructured, allowCreate bool) (applied, tombstoneSafe bool, changes int, err error) {
 	live := &unstructured.Unstructured{}
 	live.SetGroupVersionKind(desired.GroupVersionKind())
-	err := p.applier.Get(ctx, client.ObjectKey{Name: desired.GetName()}, live)
+	err = p.applier.Get(ctx, client.ObjectKey{Name: desired.GetName()}, live)
 	if apierrors.IsNotFound(err) {
 		// An empty aggregate must prune entries previously owned by Autopilot,
 		// but must not create the singleton on clusters that never enabled an
 		// NDP-dependent feature.
 		if !allowCreate {
-			return false, 0, nil
+			return false, false, 0, nil
 		}
-		changes := nodeDisruptionPolicyChangeCount(desired, nil)
+		changes = nodeDisruptionPolicyChangeCount(desired, nil)
 		_, err = p.applier.Apply(ctx, desired, true)
-		return err == nil, changes, err
+		return err == nil, err == nil, changes, err
 	}
 	if err != nil {
-		return false, 0, fmt.Errorf("read aggregate node disruption policy: %w", err)
+		return false, false, 0, fmt.Errorf("read aggregate node disruption policy: %w", err)
 	}
 	if !allowCreate && !HasManagedByLabel(live) {
-		return false, 0, nil
+		return false, false, 0, nil
 	}
 	if overrides.IsUnmanaged(live) {
-		return false, 0, nil
+		return false, false, 0, nil
 	}
 
 	annotations := live.GetAnnotations()
 	// An ignored field can intentionally retain entries that the aggregate would
 	// otherwise prune. Reconcile the singleton normally, but do not release a
 	// MachineConfig tombstone until an administrator removes that override.
-	tombstoneSafe := true
-	if _, ignored := annotations[overrides.AnnotationIgnoreFields]; ignored {
-		tombstoneSafe = false
-	}
+	_, ignoreFields := annotations[overrides.AnnotationIgnoreFields]
+	tombstoneSafe = !ignoreFields
 
 	var maskErr error
 	desired, maskErr = overrides.MaskIgnoredFields(desired, live)
 	if maskErr != nil {
-		return false, 0, fmt.Errorf("mask aggregate node disruption policy ignored fields: %w", maskErr)
+		return false, false, 0, fmt.Errorf("mask aggregate node disruption policy ignored fields: %w", maskErr)
 	}
-	changes := nodeDisruptionPolicyChangeCount(desired, live)
+	changes = nodeDisruptionPolicyChangeCount(desired, live)
 	_, err = p.applier.Apply(ctx, desired, true)
-	return tombstoneSafe && err == nil, changes, err
+	return err == nil, tombstoneSafe && err == nil, changes, err
 }
 
 // nodeDisruptionPolicyChangeCount returns how many file/unit entries differ

@@ -50,6 +50,7 @@ import (
 	"github.com/kubevirt/virt-platform-autopilot/pkg/observability"
 	"github.com/kubevirt/virt-platform-autopilot/pkg/overrides"
 	"github.com/kubevirt/virt-platform-autopilot/pkg/resources"
+	"github.com/kubevirt/virt-platform-autopilot/pkg/status"
 	"github.com/kubevirt/virt-platform-autopilot/pkg/tlsprofile"
 	"github.com/kubevirt/virt-platform-autopilot/pkg/util"
 )
@@ -143,45 +144,43 @@ func (r *PlatformReconciler) triggerShutdown() {
 	}
 }
 
-// Reconcile reconciles the virt platform
+// Reconcile reconciles the virt platform and records the outcome in the
+// inspection store. Recording failures in one place keeps the reconciliation
+// body free of per-return-path status bookkeeping.
 func (r *PlatformReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+	result, err := r.reconcile(ctx, req)
+	if err != nil {
+		status.DefaultStore.MarkFailed()
+	}
+	return result, err
+}
+
+func (r *PlatformReconciler) reconcile(ctx context.Context, req ctrl.Request) (_ ctrl.Result, err error) {
 	logger := log.FromContext(ctx)
+
+	// Record a successful round only at the real success boundary: every
+	// error-producing step must have completed. Deferring this keeps the
+	// intentional nil-error requeues (deferred MachineConfig tombstones)
+	// reported as successful without advancing the timestamp on a path that
+	// ultimately returns an error.
+	assetsReconciled := false
+	defer func() {
+		if err == nil && assetsReconciled {
+			status.DefaultStore.MarkReconciled()
+		}
+	}()
 
 	logger.Info("Reconciling virt platform",
 		"namespace", req.Namespace,
 		"name", req.Name,
 	)
 
-	// Get the HyperConverged instance
-	hco, err := r.getHCO(ctx, req.NamespacedName)
+	hco, proceed, result, err := r.reconciliationHCO(ctx, req)
 	if err != nil {
-		if errors.IsNotFound(err) {
-			observability.ResetRenderFailures()
-			logger.Info("HCO not found, skipping reconciliation")
-			return ctrl.Result{}, nil
-		}
 		return ctrl.Result{}, err
 	}
-
-	// Track any HCO-level metrics TLS security profile override
-	// (spec.security.tlsSecurityProfile). The metrics server reads the resolved
-	// profile per new connection, so no restart or requeue is needed here.
-	if changed, err := tlsprofile.SetHyperConvergedProfileFromUnstructured(hco); err != nil {
-		logger.Error(err, "Failed to read spec.security.tlsSecurityProfile from HCO")
-	} else if changed {
-		logger.Info("Updated metrics TLS security profile override from HCO")
-	}
-
-	// Opt-out gate: the autopilot is GA and enabled by default. It stays idle only when
-	// the annotation platform.kubevirt.io/autopilot on the HCO CR is explicitly set to
-	// "false".
-	if !overrides.IsAutopilotEnabled(hco) {
-		observability.ResetRenderFailures()
-		logger.Info("Autopilot disabled via annotation, keeping idle.",
-			"annotation", overrides.AnnotationAutopilotEnabled,
-			"value", "false",
-		)
-		return ctrl.Result{RequeueAfter: 5 * time.Minute}, nil
+	if !proceed {
+		return result, nil
 	}
 
 	// Step 0: Process ordinary tombstones FIRST (before HCO reconciliation).
@@ -221,6 +220,7 @@ func (r *PlatformReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 
 	// Update condition evaluator with current context
 	r.updateConditionEvaluator(hco, renderCtx)
+	r.updateStatusFeatures(ctx, hco)
 
 	metricErr := r.reconcileDependencyMetrics(ctx)
 	machineConfigNDPAction, err := r.tombstoneReconciler.MachineConfigTombstonesHaveEffectiveNodeDisruptionPolicy(ctx)
@@ -235,6 +235,7 @@ func (r *PlatformReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 		logger.Error(err, "Failed to reconcile assets")
 		return ctrl.Result{}, err
 	}
+	assetsReconciled = true
 
 	if machineConfigNDPAction {
 		if !ndpManaged {
@@ -273,12 +274,58 @@ func (r *PlatformReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 	return ctrl.Result{RequeueAfter: 5 * time.Minute}, nil
 }
 
+// reconciliationHCO loads the HCO and handles the two lifecycle states in
+// which ordinary asset reconciliation must not run.
+func (r *PlatformReconciler) reconciliationHCO(ctx context.Context, req ctrl.Request) (*unstructured.Unstructured, bool, ctrl.Result, error) {
+	logger := log.FromContext(ctx)
+	hco, err := r.getHCO(ctx, req.NamespacedName)
+	if err != nil {
+		if errors.IsNotFound(err) {
+			observability.ResetRenderFailures()
+			logger.Info("HCO not found, recording an unavailable inspection snapshot")
+			status.DefaultStore.SetUnavailable("absent", "hcoNotFound")
+			return nil, false, ctrl.Result{}, nil
+		}
+		return nil, false, ctrl.Result{}, err
+	}
+
+	// The metrics server reads this profile per connection, so no requeue is
+	// necessary when the HCO override changes.
+	if changed, err := tlsprofile.SetHyperConvergedProfileFromUnstructured(hco); err != nil {
+		logger.Error(err, "Failed to read spec.security.tlsSecurityProfile from HCO")
+	} else if changed {
+		logger.Info("Updated metrics TLS security profile override from HCO")
+	}
+	if overrides.IsAutopilotEnabled(hco) {
+		return hco, true, ctrl.Result{}, nil
+	}
+
+	observability.ResetRenderFailures()
+	logger.Info("Autopilot disabled via annotation, keeping idle.", "annotation", overrides.AnnotationAutopilotEnabled, "value", "false")
+	status.DefaultStore.SetUnavailable("disabled", "autopilotOptOut")
+	return nil, false, ctrl.Result{RequeueAfter: 5 * time.Minute}, nil
+}
+
 func (r *PlatformReconciler) getHCO(ctx context.Context, name types.NamespacedName) (*unstructured.Unstructured, error) {
 	hco := &unstructured.Unstructured{}
 	hco.SetGroupVersionKind(pkgcontext.HCOGVK)
 
 	err := r.Get(ctx, name, hco)
 	return hco, err
+}
+
+func (r *PlatformReconciler) updateStatusFeatures(ctx context.Context, hco *unstructured.Unstructured) {
+	catalog, err := r.registry.FeatureCatalog()
+	if err != nil {
+		log.FromContext(ctx).Error(err, "Failed to load feature catalog for inspection snapshot")
+		return
+	}
+	enabled, err := r.registry.FeatureEnabled(ctx, r.conditionEvaluator)
+	if err != nil {
+		log.FromContext(ctx).Error(err, "Failed to evaluate feature intent for inspection snapshot")
+		return
+	}
+	status.DefaultStore.SetFeatures(catalog, enabled, hco, r.conditionEvaluator.KVFeatureGates)
 }
 
 // reconcileHCO applies the golden HCO configuration
@@ -342,7 +389,7 @@ func (r *PlatformReconciler) reconcileDependencyMetrics(ctx context.Context) err
 
 // assetCRDsAvailable checks both the auto-detected RequiredCRD and the explicit GateCRD.
 // Returns false (skip) if either CRD is absent or cannot be checked.
-func (r *PlatformReconciler) assetCRDsAvailable(ctx context.Context, asset *assets.AssetMetadata, renderCtx *pkgcontext.RenderContext) bool {
+func (r *PlatformReconciler) assetCRDsAvailable(ctx context.Context, asset *assets.AssetMetadata, renderCtx *pkgcontext.RenderContext) (bool, string) {
 	logger := log.FromContext(ctx)
 
 	for _, entry := range []struct {
@@ -361,17 +408,17 @@ func (r *PlatformReconciler) assetCRDsAvailable(ctx context.Context, asset *asse
 				"asset", asset.Name,
 				"crd", entry.crd,
 			)
-			return false
+			return false, status.AssetReasonDependencyCheckFailed
 		}
 		if !installed {
 			logger.V(1).Info(entry.desc, "asset", asset.Name, "crd", entry.crd)
 			if r.eventRecorder != nil {
 				r.eventRecorder.CRDMissing(renderCtx.HCO, asset.Name, entry.crd)
 			}
-			return false
+			return false, status.AssetReasonMissingCRD
 		}
 	}
-	return true
+	return true, ""
 }
 
 // reconcileAssets reconciles all non-HCO assets.
@@ -400,14 +447,14 @@ func (r *PlatformReconciler) reconcileAssets(ctx context.Context, renderCtx *pkg
 			continue
 		}
 
-		if !r.assetCRDsAvailable(ctx, asset, renderCtx) {
+		if available, reason := r.assetCRDsAvailable(ctx, asset, renderCtx); !available {
 			if policyAssetNames[asset.Name] {
 				// Never partially reconcile the singleton: without a policy
 				// template's API we cannot safely decide which of its keyed
 				// entries remain owned.
 				policyAssetsAvailable = false
 			}
-			r.patcher.CleanupExcludedAsset(asset, renderCtx)
+			r.patcher.CleanupExcludedAsset(asset, renderCtx, reason)
 			continue
 		}
 
@@ -417,9 +464,7 @@ func (r *PlatformReconciler) reconcileAssets(ctx context.Context, renderCtx *pkg
 			logger.Error(err, "Failed to evaluate asset conditions, skipping",
 				"asset", asset.Name,
 			)
-			// The asset is skipped without re-evaluating its render: zero its
-			// failure series so a stale firing state cannot persist.
-			observability.SetRenderFailure(asset.Name, "", "")
+			r.patcher.CleanupExcludedAsset(asset, renderCtx, status.AssetReasonConditionEvaluationFailed)
 			continue
 		}
 
@@ -427,7 +472,7 @@ func (r *PlatformReconciler) reconcileAssets(ctx context.Context, renderCtx *pkg
 			logger.V(1).Info("Asset conditions not met, skipping",
 				"asset", asset.Name,
 			)
-			r.patcher.CleanupExcludedAsset(asset, renderCtx)
+			r.patcher.CleanupExcludedAsset(asset, renderCtx, status.AssetReasonConditionNotMet)
 			continue
 		}
 		activeAssets[asset.Name] = true
@@ -449,6 +494,11 @@ func (r *PlatformReconciler) reconcileAssets(ctx context.Context, renderCtx *pkg
 		if err != nil {
 			return false, fmt.Errorf("reconcile node disruption policies: %w", err)
 		}
+	} else {
+		// A missing policy template prevents safely reconciling the shared
+		// singleton. Do not retain a previous synced observation for the other
+		// active policy sidecars: this round intentionally deferred all of them.
+		r.patcher.MarkNodeDisruptionPolicyAssetsPending(allAssets, activeAssets, renderCtx)
 	}
 
 	// Reconcile all applicable assets

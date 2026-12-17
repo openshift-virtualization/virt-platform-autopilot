@@ -29,6 +29,7 @@ import (
 
 	"github.com/kubevirt/virt-platform-autopilot/pkg/assets"
 	pkgcontext "github.com/kubevirt/virt-platform-autopilot/pkg/context"
+	"github.com/kubevirt/virt-platform-autopilot/pkg/status"
 )
 
 const testNodeDisruptionPolicy = `apiVersion: operator.openshift.io/v1
@@ -186,6 +187,151 @@ func TestAggregateNodeDisruptionPolicies(t *testing.T) {
 	// Once the final dependent is inactive, empty map-lists remove the entries
 	// owned by Autopilot without affecting entries owned by other managers.
 	assertEntries(t, map[string]bool{}, 0)
+}
+
+func TestMarkNodeDisruptionPolicyAssetsPendingReplacesPriorSyncedObservation(t *testing.T) {
+	loader, allAssets := testNodeDisruptionPolicyCatalog(t, map[string]string{
+		"active/policy.yaml": testNodeDisruptionPolicy,
+		"active/worker.yaml": testNodeDisruptionPolicyMachineConfig("worker"),
+	}, `
+  - name: policy
+    path: active/policy.yaml
+    phase: 1
+    install: always
+    component: MachineConfiguration
+    reconcile_order: 1
+  - name: worker
+    path: active/worker.yaml
+    phase: 1
+    install: always
+    component: MachineConfig
+    reconcile_order: 2
+    node_disruption_policy:
+      asset: policy`)
+
+	previousStore := status.DefaultStore
+	store := status.NewStore()
+	status.DefaultStore = store
+	t.Cleanup(func() { status.DefaultStore = previousStore })
+
+	renderCtx := pkgcontext.NewRenderContext(pkgcontext.NewMockHCO("kubevirt-hyperconverged", "openshift-cnv"))
+	p := NewPatcher(fake.NewClientBuilder().Build(), nil, loader)
+
+	// A policy companion is opt-in without conditions, so it is never in the
+	// active set: only its dependent is. Selecting companions by their own
+	// active state would leave the catalog's sole policy asset unobserved.
+	active := map[string]bool{"worker": true}
+
+	// Establish the prior successful observation this must replace.
+	if _, _, err := p.ReconcileNodeDisruptionPolicies(context.Background(), allAssets, active, false, renderCtx); err != nil {
+		t.Fatalf("reconcile node disruption policies: %v", err)
+	}
+	synced := store.Snapshot()
+	if len(synced.Assets) != 1 || synced.Assets[0].ID != "policy" || synced.Assets[0].State != "synced" {
+		t.Fatalf("policy inspection asset = %#v, want synced policy", synced.Assets)
+	}
+
+	p.MarkNodeDisruptionPolicyAssetsPending(allAssets, active, renderCtx)
+
+	response := store.Snapshot()
+	if len(response.Assets) != 1 || response.Assets[0].ID != "policy" || response.Assets[0].State != "staged" || response.Assets[0].Reason != status.AssetReasonNodeDisruptionPolicyPending {
+		t.Fatalf("policy inspection asset = %#v, want staged pending policy", response.Assets)
+	}
+}
+
+// TestNodeDisruptionPolicyCompanionIsObservedThroughItsDependent pins the
+// selection rule against the real catalog shape: ksm-zero-only-node-disruption-policy
+// is install: opt-in with no conditions, so ShouldApply always rejects it and it
+// never reaches activeAssets. Its entries are still aggregated and applied
+// through an active dependent, so it must still be observed — otherwise the
+// snapshot reports the applied policy as excluded and rollout coverage
+// collapses to unavailable.
+func TestNodeDisruptionPolicyCompanionIsObservedThroughItsDependent(t *testing.T) {
+	loader, allAssets := testNodeDisruptionPolicyCatalog(t, map[string]string{
+		"active/policy.yaml": testNodeDisruptionPolicy,
+		"active/worker.yaml": testNodeDisruptionPolicyMachineConfig("worker"),
+	}, `
+  - name: policy
+    path: active/policy.yaml
+    phase: 1
+    install: opt-in
+    component: MachineConfiguration
+    reconcile_order: 1
+  - name: worker
+    path: active/worker.yaml
+    phase: 1
+    install: always
+    component: MachineConfig
+    reconcile_order: 2
+    node_disruption_policy:
+      asset: policy`)
+
+	previousStore := status.DefaultStore
+	store := status.NewStore()
+	status.DefaultStore = store
+	t.Cleanup(func() { status.DefaultStore = previousStore })
+
+	p := NewPatcher(fake.NewClientBuilder().Build(), nil, loader)
+	renderCtx := pkgcontext.NewRenderContext(pkgcontext.NewMockHCO("kubevirt-hyperconverged", "openshift-cnv"))
+
+	// Only the dependent is active, exactly as the controller reports it.
+	if _, _, err := p.ReconcileNodeDisruptionPolicies(context.Background(), allAssets, map[string]bool{"worker": true}, false, renderCtx); err != nil {
+		t.Fatalf("reconcile node disruption policies: %v", err)
+	}
+
+	response := store.Snapshot()
+	if len(response.Assets) != 1 || response.Assets[0].ID != "policy" || response.Assets[0].State != "synced" {
+		t.Fatalf("policy inspection asset = %#v, want the companion observed as synced", response.Assets)
+	}
+}
+
+// TestNodeDisruptionPolicyCompanionStaysExcludedWithoutActiveDependents is the
+// complement of the test above, and the reason the controller's intermediate
+// excluded write is tolerable: both terminal states have to be right. With no
+// active dependent nothing of the companion's policy is applied, so the
+// exclusion the controller recorded must survive the round rather than being
+// replaced by an observation of a policy this cluster never opted into.
+func TestNodeDisruptionPolicyCompanionStaysExcludedWithoutActiveDependents(t *testing.T) {
+	loader, allAssets := testNodeDisruptionPolicyCatalog(t, map[string]string{
+		"active/policy.yaml": testNodeDisruptionPolicy,
+		"active/worker.yaml": testNodeDisruptionPolicyMachineConfig("worker"),
+	}, `
+  - name: policy
+    path: active/policy.yaml
+    phase: 1
+    install: opt-in
+    component: MachineConfiguration
+    reconcile_order: 1
+  - name: worker
+    path: active/worker.yaml
+    phase: 1
+    install: opt-in
+    component: MachineConfig
+    reconcile_order: 2
+    node_disruption_policy:
+      asset: policy`)
+
+	previousStore := status.DefaultStore
+	store := status.NewStore()
+	status.DefaultStore = store
+	t.Cleanup(func() { status.DefaultStore = previousStore })
+
+	p := NewPatcher(fake.NewClientBuilder().Build(), nil, loader)
+	renderCtx := pkgcontext.NewRenderContext(pkgcontext.NewMockHCO("kubevirt-hyperconverged", "openshift-cnv"))
+
+	// What the controller records for a companion that fails ShouldApply.
+	store.MarkAssetUnavailable("policy", status.AssetReasonConditionNotMet)
+
+	// The dependent is opted out too, so no entry reaches the singleton.
+	if _, _, err := p.ReconcileNodeDisruptionPolicies(context.Background(), allAssets, map[string]bool{}, false, renderCtx); err != nil {
+		t.Fatalf("reconcile node disruption policies: %v", err)
+	}
+
+	response := store.Snapshot()
+	if len(response.Assets) != 1 || response.Assets[0].ID != "policy" ||
+		response.Assets[0].State != "excluded" || response.Assets[0].Reason != status.AssetReasonConditionNotMet {
+		t.Fatalf("policy inspection asset = %#v, want the exclusion preserved", response.Assets)
+	}
 }
 
 func TestNodeDisruptionPolicyChangeCount(t *testing.T) {
@@ -471,12 +617,17 @@ func TestAggregateNodeDisruptionPolicyOverridesBlockTombstoneRelease(t *testing.
 			live := desired()
 			live.SetAnnotations(annotations)
 			p := NewPatcher(fake.NewClientBuilder().WithObjects(live).Build(), nil, assets.NewLoaderFromFS(fstest.MapFS{}))
-			managed, _, err := p.reconcileAggregateNodeDisruptionPolicy(context.Background(), desired(), true)
+			applied, tombstoneSafe, _, err := p.reconcileAggregateNodeDisruptionPolicy(context.Background(), desired(), true)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if managed {
+			if tombstoneSafe {
 				t.Fatal("a policy override must keep dependent tombstones pending")
+			}
+			// The override withholds tombstone release, but the policy itself
+			// is still reconciled: reporting it as unmanaged would be wrong.
+			if !applied {
+				t.Fatal("an overridden policy is still applied and owned")
 			}
 		})
 	}
