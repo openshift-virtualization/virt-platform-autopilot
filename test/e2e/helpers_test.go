@@ -49,7 +49,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// getOperatorPod returns the autopilot pod by app label.
+// getOperatorPod returns the live autopilot pod by app label.
+//
+// Deleting the pod makes the ReplicaSet create its replacement right away, so
+// for up to terminationGracePeriodSeconds the old pod is still listed while
+// Terminating. List returns pods in name order, and the generated suffixes make
+// that order arbitrary, so pods under deletion are skipped: a restart-count
+// baseline read from the outgoing pod would never be exceeded by its
+// replacement, which starts counting from zero.
 func getOperatorPod() *corev1.Pod {
 	podList := &corev1.PodList{}
 	ExpectWithOffset(1, k8sClient.List(ctx, podList,
@@ -57,6 +64,15 @@ func getOperatorPod() *corev1.Pod {
 		client.MatchingLabels{"app": operatorAppLabel},
 	)).To(Succeed())
 	ExpectWithOffset(1, podList.Items).NotTo(BeEmpty(), "Operator pod should exist")
+
+	for i := range podList.Items {
+		if podList.Items[i].DeletionTimestamp == nil {
+			return &podList.Items[i]
+		}
+	}
+	// Every pod is terminating — the replacement has not been created yet.
+	// Return the first one so callers polling inside Eventually retry rather
+	// than fail outright.
 	return &podList.Items[0]
 }
 
@@ -152,13 +168,37 @@ func installCRDFromFile(relativePath string) {
 		fmt.Sprintf("kubectl apply failed for %s: %s", absPath, string(output)))
 }
 
+// resetOperatorRestartBackoff replaces the operator pod so the next
+// self-restart is the first one kubelet has seen for that container.
+//
+// Creating or deleting a managed CRD makes the operator shut down gracefully so
+// the deployment brings it back with reconfigured watches. Kubelet applies its
+// exponential restart backoff to every restart of the same container, exit code
+// 0 included, so successive self-restarts take roughly 10s, 20s, 40s, 80s,
+// 160s. waitForOperatorRestart allows three minutes, which covers four rungs
+// but not the fifth, and Ginkgo's randomized container order decides how many
+// restarts accumulate on one pod. Resetting here keeps every wait at the first
+// rung, so no caller has to budget for how many restarts a suite performs.
+//
+// The backoff is keyed per pod UID, so a replacement pod starts from an empty
+// ladder. This must run before the restart baseline is captured.
+func resetOperatorRestartBackoff() {
+	By("replacing the operator pod to reset kubelet's restart backoff")
+	restartOperatorPod()
+}
+
 // installCRDAndWaitForOperatorRestart installs a CRD and waits for the
 // operator to restart itself in reaction. Only managed CRDs trigger the
 // self-restart, and the restart baseline must be captured before the
 // install, so this stays separate from waitForCRDEstablished. Callers must
 // ensure the install produces a genuine create event (remove any
 // pre-installed CRD first).
+//
+// The replacement pod comes up while the CRD is still absent, so it does not
+// register a watch for it and the install still produces the create event the
+// self-restart depends on.
 func installCRDAndWaitForOperatorRestart(relativePath, crdName string) {
+	resetOperatorRestartBackoff()
 	prevCount := getManagerRestartCount()
 	installCRDFromFile(relativePath)
 	waitForCRDEstablished(crdName)
@@ -171,6 +211,7 @@ func installCRDAndWaitForOperatorRestart(relativePath, crdName string) {
 // CRD is installed first: deleting an absent CRD fires no event, so the
 // restart wait would time out.
 func removeCRDAndWaitForOperatorRestart(crdName string) {
+	resetOperatorRestartBackoff()
 	prevCount := getManagerRestartCount()
 	removeCRD(crdName)
 	waitForOperatorRestart(prevCount)
