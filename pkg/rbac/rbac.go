@@ -161,6 +161,10 @@ func StaticRules() []Rule {
 			ResourceNames: []string{"virt-platform-autopilot-mc-staging"},
 			Verbs:         []string{"get", "patch", "update"},
 		},
+		// Inspection ConfigMap publication is intentionally NOT granted here.
+		// Those permissions live in a namespaced Role (config/rbac/role_inspection.yaml)
+		// bound in the Autopilot namespace so publication cannot touch a matching
+		// object in any other namespace.
 		// Rule 13: Loki block storage selection uses cluster StorageClasses.
 		{
 			APIGroups: []string{"storage.k8s.io"},

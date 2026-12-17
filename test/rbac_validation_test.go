@@ -124,6 +124,51 @@ var _ = Describe("RBAC Permissions Validation", func() {
 		Expect(found).To(BeTrue(), "ClusterRole should have read permissions for CRDs")
 	})
 
+	It("should scope inspection ConfigMap mutation to a namespaced Role in the Autopilot namespace", func() {
+		inspectionNames := map[string]bool{
+			"virt-platform-autopilot-inspection": true,
+			"virt-platform-autopilot-golden":     true,
+		}
+		for _, rule := range clusterRole.Rules {
+			if !slices.Contains(rule.Resources, "configmaps") {
+				continue
+			}
+			for _, name := range rule.ResourceNames {
+				Expect(inspectionNames).NotTo(HaveKey(name), "ClusterRole must not reference inspection ConfigMaps; use the namespaced Role instead")
+			}
+		}
+
+		rolePath := filepath.Join("..", "config", "rbac", "role_inspection.yaml")
+		roleBytes, err := os.ReadFile(rolePath)
+		Expect(err).NotTo(HaveOccurred(), "Should be able to read role_inspection.yaml")
+
+		role := &rbacv1.Role{}
+		err = yaml.Unmarshal(roleBytes, role)
+		Expect(err).NotTo(HaveOccurred(), "Should be able to parse role_inspection.yaml")
+		Expect(role.ObjectMeta.Namespace).To(Equal("openshift-cnv"), "Inspection Role must be namespaced to the Autopilot namespace")
+
+		expectedNames := map[string]bool{
+			"virt-platform-autopilot-inspection": true,
+			"virt-platform-autopilot-golden":     true,
+		}
+		found := false
+		for _, rule := range role.Rules {
+			if len(rule.APIGroups) != 1 || rule.APIGroups[0] != "" || len(rule.Resources) != 1 || rule.Resources[0] != "configmaps" {
+				continue
+			}
+			if !slices.Contains(rule.Verbs, "delete") {
+				continue
+			}
+			actualNames := make(map[string]bool, len(rule.ResourceNames))
+			for _, name := range rule.ResourceNames {
+				actualNames[name] = true
+			}
+			Expect(actualNames).To(Equal(expectedNames), "ConfigMap delete must be limited to the inspection objects")
+			found = true
+		}
+		Expect(found).To(BeTrue(), "Namespaced inspection Role is missing name-scoped delete permission for inspection ConfigMaps")
+	})
+
 	It("should have permissions for Nodes (hardware detection)", func() {
 		By("checking Node permissions")
 

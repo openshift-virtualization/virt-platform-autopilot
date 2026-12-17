@@ -58,6 +58,7 @@ import (
 // PlatformReconciler reconciles the virt platform based on HCO state
 type PlatformReconciler struct {
 	client.Client
+	apiReader        client.Reader
 	Namespace        string
 	tlsProfileEvents <-chan event.GenericEvent
 
@@ -89,6 +90,7 @@ func NewPlatformReconciler(c client.Client, apiReader client.Reader, namespace s
 
 	return &PlatformReconciler{
 		Client:              c,
+		apiReader:           apiReader,
 		Namespace:           namespace,
 		loader:              loader,
 		registry:            registry,
@@ -144,16 +146,34 @@ func (r *PlatformReconciler) triggerShutdown() {
 	}
 }
 
-// Reconcile reconciles the virt platform and records the outcome in the
-// inspection store. Recording failures in one place keeps the reconciliation
-// body free of per-return-path status bookkeeping.
+// Reconcile reconciles the virt platform, then records and publishes the
+// outcome. Doing both in one place keeps the reconciliation body free of
+// per-return-path status bookkeeping, and keeps publication strictly
+// non-fatal: a failed write requeues promptly instead of failing the round.
 func (r *PlatformReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	result, err := r.reconcile(ctx, req)
 	if err != nil {
 		status.DefaultStore.MarkFailed()
 	}
+	// Publication reads the live objects: the manager cache is restricted to
+	// the Autopilot namespace, and the generation must never be derived from a
+	// stale cached copy. Tests may construct the reconciler without a reader.
+	reader := client.Reader(r.apiReader)
+	if reader == nil {
+		reader = r.Client
+	}
+	if publishErr := status.DefaultStore.Publish(ctx, r.Client, reader, r.Namespace); publishErr != nil {
+		log.FromContext(ctx).Error(publishErr, "Failed to publish inspection snapshot")
+		if err == nil && (result.RequeueAfter == 0 || result.RequeueAfter > publicationRetryInterval) {
+			result.RequeueAfter = publicationRetryInterval
+		}
+	}
 	return result, err
 }
+
+// publicationRetryInterval bounds how long Console can be left on a stale
+// summary after a failed write.
+const publicationRetryInterval = time.Minute
 
 func (r *PlatformReconciler) reconcile(ctx context.Context, req ctrl.Request) (_ ctrl.Result, err error) {
 	logger := log.FromContext(ctx)
@@ -282,11 +302,21 @@ func (r *PlatformReconciler) reconciliationHCO(ctx context.Context, req ctrl.Req
 	if err != nil {
 		if errors.IsNotFound(err) {
 			observability.ResetRenderFailures()
-			logger.Info("HCO not found, recording an unavailable inspection snapshot")
+			logger.Info("HCO not found, publishing an unavailable inspection snapshot")
+			// Without an HCO there is no valid owner: an inherited reference
+			// would be garbage-collected immediately.
+			status.DefaultStore.ClearOwner()
 			status.DefaultStore.SetUnavailable("absent", "hcoNotFound")
 			return nil, false, ctrl.Result{}, nil
 		}
 		return nil, false, ctrl.Result{}, err
+	}
+	if hco.GetNamespace() == r.Namespace {
+		status.DefaultStore.SetOwner(hco)
+	} else {
+		// Inspection objects live in the configured Autopilot namespace; a
+		// cross-namespace owner is invalid and would be garbage-collected.
+		status.DefaultStore.ClearOwner()
 	}
 
 	// The metrics server reads this profile per connection, so no requeue is
