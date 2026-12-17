@@ -2,6 +2,10 @@
 
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=hack/kind-version.sh
+. "${SCRIPT_DIR}/kind-version.sh"
+
 CLUSTER_NAME="${CLUSTER_NAME:-virt-platform-autopilot}"
 IMAGE_NAME="${IMAGE_NAME:-virt-platform-autopilot:latest}"
 NAMESPACE="${NAMESPACE:-openshift-cnv}"
@@ -26,6 +30,7 @@ log_error() {
 
 # Check if cluster exists
 check_cluster() {
+    require_kind_version_for_podman "$(detect_runtime)"
     if ! kind get clusters 2>/dev/null | grep -q "^${CLUSTER_NAME}$"; then
         log_error "Cluster '$CLUSTER_NAME' not found"
         log_info "Run 'make kind-setup' to create the cluster"

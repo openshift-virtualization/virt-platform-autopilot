@@ -85,6 +85,12 @@ The scripts will:
 - Detect which runtime is available
 - Configure Kind appropriately (with `KIND_EXPERIMENTAL_PROVIDER=podman` for Podman)
 - Handle image loading correctly for each runtime
+- Verify Kind is new enough for the runtime
+
+Podman requires Kind v0.33.0 or newer. Podman 6 changed the `ps` label format
+that earlier Kind releases use to enumerate clusters, so `kind get clusters`
+fails and a cluster that exists is reported as missing. Upgrade with
+`go install sigs.k8s.io/kind@v0.33.0`.
 
 ## Available Commands
 

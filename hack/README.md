@@ -25,7 +25,10 @@ make redeploy-local
 The scripts automatically detect and support both Docker and Podman:
 
 - **Docker**: Standard Kind workflow
-- **Podman**: Automatically configures `KIND_EXPERIMENTAL_PROVIDER=podman`
+- **Podman**: Automatically configures `KIND_EXPERIMENTAL_PROVIDER=podman`, and
+  requires Kind v0.33.0 or newer. Podman 6 changed the `ps` label format that
+  earlier Kind releases use to enumerate clusters, which makes an existing
+  cluster look absent. The scripts check this and point at the upgrade.
 
 ### Available Make Targets
 
