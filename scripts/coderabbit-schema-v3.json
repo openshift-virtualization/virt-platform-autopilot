@@ -1127,7 +1127,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Checkov | Checkov is a static code analysis tool for infrastructure-as-code files. | v3.4.11",
+                  "description": "Enable Checkov | Checkov is a static code analysis tool for infrastructure-as-code files. | v3.4.14",
                   "type": "boolean"
                 }
               },
@@ -1491,7 +1491,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Pylint | Pylint is a Python static code analysis tool. | v4.1.4",
+                  "description": "Enable Pylint | Pylint is a Python static code analysis tool. | v4.1.5",
                   "type": "boolean"
                 }
               },
@@ -1745,107 +1745,6 @@
         "art": {
           "default": false,
           "type": "boolean"
-        }
-      },
-      "additionalProperties": false
-    },
-    "verify": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "description": "Allow new Verify runs within the organization's enrollment and billing limits.",
-          "type": "boolean"
-        },
-        "test_instructions": {
-          "description": "Instructions for the Verify agent when testing this repository.",
-          "type": "string",
-          "maxLength": 20000
-        },
-        "pull_requests": {
-          "type": "object",
-          "properties": {
-            "mode": {
-              "description": "Allow automatic and manual requests, manual requests only, or no PR runs.",
-              "type": "string",
-              "enum": [
-                "auto",
-                "manual",
-                "disabled"
-              ]
-            },
-            "auto": {
-              "type": "object",
-              "properties": {
-                "base_branches": {
-                  "description": "Target branch names eligible for automatic runs.",
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "paths": {
-                  "description": "Require a changed file matching one of these repository-relative globs.",
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "exclude": {
-                  "description": "Ignore matching files when evaluating paths.",
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "labels": {
-                  "description": "Require at least one listed PR label.",
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "exclude_labels": {
-                  "description": "Skip PRs with any listed label.",
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "authors": {
-                  "description": "Allow PRs from these author usernames.",
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "exclude_authors": {
-                  "description": "Skip PRs from these author usernames.",
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "drafts": {
-                  "description": "Include draft PRs in automatic selection.",
-                  "type": "boolean"
-                },
-                "selection_instructions": {
-                  "description": "Tell Verify which eligible PRs to select for automatic testing.",
-                  "type": "string",
-                  "maxLength": 20000
-                }
-              },
-              "additionalProperties": false
-            }
-          },
-          "additionalProperties": false
         }
       },
       "additionalProperties": false
