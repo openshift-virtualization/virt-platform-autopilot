@@ -18,12 +18,14 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
+	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -34,6 +36,7 @@ import (
 	pkgassets "github.com/kubevirt/virt-platform-autopilot/pkg/assets"
 	pkgcontext "github.com/kubevirt/virt-platform-autopilot/pkg/context"
 	"github.com/kubevirt/virt-platform-autopilot/pkg/observability"
+	"github.com/kubevirt/virt-platform-autopilot/pkg/status"
 	"github.com/kubevirt/virt-platform-autopilot/pkg/throttling"
 	"github.com/kubevirt/virt-platform-autopilot/pkg/util"
 )
@@ -642,5 +645,76 @@ func TestSameJSONContentIgnoresNumericDecodingDifferences(t *testing.T) {
 	_ = unstructured.SetNestedField(retyped.Object, "60", "spec", "replicas")
 	if sameJSONContent(rendered, retyped) {
 		t.Error("a number replaced by a string must count as a change")
+	}
+}
+
+// TestInvalidIgnoreFieldsClearsDesiredSoGoldenIsNotMarkedApplied covers an
+// operator upgrade or template change that happens while a live object's
+// ignore-fields annotation holds an invalid pointer. The round returns before
+// recording an effective desired object, so a retained one from the previous
+// round would make the published index call the new template render
+// "applied" when it is only a preview.
+func TestInvalidIgnoreFieldsClearsDesiredSoGoldenIsNotMarkedApplied(t *testing.T) {
+	loader := pkgassets.NewLoader()
+	renderer := NewRenderer(loader)
+	assetMeta := &pkgassets.AssetMetadata{
+		Name:           "psi-enable",
+		Path:           "active/machine-config/04-psi-enable.yaml.tpl",
+		Component:      "MachineConfig",
+		TemplateParams: map[string]string{"role": "worker"},
+	}
+	renderCtx := pkgcontext.NewRenderContext(pkgcontext.NewMockHCO("kubevirt-hyperconverged", "kubevirt-hyperconverged"))
+	desired, err := renderer.RenderAsset(assetMeta, renderCtx)
+	if err != nil {
+		t.Fatalf("render asset: %v", err)
+	}
+
+	previousStore := status.DefaultStore
+	store := status.NewStore()
+	status.DefaultStore = store
+	t.Cleanup(func() { status.DefaultStore = previousStore })
+
+	// The previous round applied this asset and published its golden bytes.
+	store.SetGolden(assetMeta.Name, desired)
+	store.SetDesired(assetMeta.Name, desired)
+
+	live := desired.DeepCopy()
+	annotations := live.GetAnnotations()
+	if annotations == nil {
+		annotations = map[string]string{}
+	}
+	annotations["platform.kubevirt.io/ignore-fields"] = "spec/no-leading-slash"
+	live.SetAnnotations(annotations)
+	fakeClient := fake.NewClientBuilder().WithObjects(live).Build()
+
+	p := &Patcher{
+		renderer:          renderer,
+		applier:           NewApplier(fakeClient, nil),
+		driftDetector:     &alwaysDriftChecker{},
+		throttle:          throttling.NewTokenBucket(),
+		thrashingDetector: throttling.NewThrashingDetector(),
+		client:            fakeClient,
+	}
+	if _, err := p.ReconcileAsset(context.Background(), assetMeta, renderCtx); err == nil {
+		t.Fatal("expected an error from the invalid ignore-fields pointer")
+	}
+
+	if err := store.Publish(context.Background(), fakeClient, fakeClient, "openshift-cnv"); err != nil {
+		t.Fatalf("publish inspection: %v", err)
+	}
+	summary := &corev1.ConfigMap{}
+	if err := fakeClient.Get(context.Background(), client.ObjectKey{Namespace: "openshift-cnv", Name: status.SummaryConfigMapName}, summary); err != nil {
+		t.Fatalf("get summary: %v", err)
+	}
+	var index struct {
+		Assets map[string]struct {
+			RenderMode string `json:"renderMode"`
+		} `json:"assets"`
+	}
+	if err := json.Unmarshal([]byte(summary.Data["index.json"]), &index); err != nil {
+		t.Fatalf("decode golden index: %v", err)
+	}
+	if got := index.Assets[assetMeta.Name].RenderMode; got != "preview" {
+		t.Fatalf("golden render mode after a masking failure = %q, want preview", got)
 	}
 }

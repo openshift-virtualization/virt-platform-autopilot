@@ -469,6 +469,10 @@ func (p *Patcher) ReconcileAsset(ctx context.Context, assetMeta *assets.AssetMet
 			if p.eventRecorder != nil && renderCtx.HCO != nil {
 				p.eventRecorder.InvalidIgnoreFields(renderCtx.HCO, live.GetKind(), live.GetNamespace(), live.GetName(), err.Error())
 			}
+			// This round produced no effective desired object, so the previous
+			// one must not keep vouching for the golden bytes: retaining it
+			// would index a new template render as "applied".
+			status.DefaultStore.ClearDesired(assetMeta.Name)
 			return false, fmt.Errorf("failed to mask ignored fields: %w", err)
 		}
 		// An empty annotation, or one whose pointers already match live, masks

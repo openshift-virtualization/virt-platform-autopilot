@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	"github.com/kubevirt/virt-platform-autopilot/pkg/assets"
@@ -62,6 +63,7 @@ type Asset struct {
 
 type Response struct {
 	APIVersion              string     `json:"apiVersion"`
+	Generation              uint64     `json:"generation"`
 	State                   string     `json:"state"`
 	Reason                  string     `json:"reason,omitempty"`
 	ObservedAt              *time.Time `json:"observedAt,omitempty"`
@@ -69,6 +71,8 @@ type Response struct {
 	LastSuccessfulReconcile *time.Time `json:"lastSuccessfulReconcile,omitempty"`
 	LastFailedReconcile     *time.Time `json:"lastFailedReconcile,omitempty"`
 	Stale                   bool       `json:"stale"`
+	Truncated               bool       `json:"truncated,omitempty"`
+	TruncationReason        string     `json:"truncationReason,omitempty"`
 	Features                []Feature  `json:"features"`
 	Assets                  []Asset    `json:"assets"`
 }
@@ -172,6 +176,7 @@ type Store struct {
 	desired                 map[string]*unstructured.Unstructured
 	desiredOverridden       map[string]bool
 	golden                  map[string]*unstructured.Unstructured
+	ownerReferences         []metav1.OwnerReference
 }
 
 // SetFeatures replaces the published feature catalog snapshot, evaluating
