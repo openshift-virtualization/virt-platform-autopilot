@@ -120,8 +120,12 @@ type AssetMetadata struct {
 	Conditions           []AssetCondition                `json:"conditions,omitempty"`
 	TemplateParams       map[string]string               `json:"template_params,omitempty"` // Arbitrary per-asset render parameters
 	NodeDisruptionPolicy *NodeDisruptionPolicyDependency `json:"node_disruption_policy,omitempty"`
-	RenderedContent      *unstructured.Unstructured      `json:"-"` // Cached rendered content
-	RequiredCRD          string                          `json:"-"` // Derived from template at load time; empty for core API types
+	// OmitFromGolden excludes the rendered object from the published golden
+	// ConfigMap. Use it for assets whose rendered payload preserves live
+	// cluster state that readers without source-object access must not see.
+	OmitFromGolden  bool                       `json:"omit_from_golden,omitempty"`
+	RenderedContent *unstructured.Unstructured `json:"-"` // Cached rendered content
+	RequiredCRD     string                     `json:"-"` // Derived from template at load time; empty for core API types
 }
 
 // NodeDisruptionPolicyDependency opts a MachineConfig asset into rebootless

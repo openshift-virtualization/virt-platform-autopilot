@@ -180,6 +180,9 @@ assets:
     install: opt-in
     component: ConfigMap
     reconcile_order: 2
+    # Renders the live cluster-monitoring-config payload; exclude it from the
+    # golden ConfigMap so preserved administrator configuration is not exposed.
+    omit_from_golden: true
     conditions: *ksm-zero-only-conditions
 
   - name: thp-tuning-node-disruption-policy
