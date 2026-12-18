@@ -2,15 +2,18 @@
 #
 # Kind cluster management script for virt-platform-autopilot
 #
-# This script works with both Docker and Podman out of the box.
-# No special configuration or workarounds needed - Kind v1.34.0
-# works perfectly with Podman on Fedora/RHEL with SELinux enforcing.
+# This script works with both Docker and Podman out of the box. Podman needs
+# kind v0.33.0 or newer; see hack/kind-version.sh for why.
 #
 
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=hack/kind-version.sh
+. "${SCRIPT_DIR}/kind-version.sh"
+
 CLUSTER_NAME="${CLUSTER_NAME:-virt-platform-autopilot}"
-KIND_VERSION="${KIND_VERSION:-v0.31.0}"
+KIND_VERSION="${KIND_VERSION:-$MIN_KIND_VERSION_PODMAN}"
 KUBERNETES_VERSION="${KUBERNETES_VERSION:-v1.35.0}"
 
 # Detect container runtime (docker or podman)
@@ -42,6 +45,7 @@ check_kind() {
     else
         echo "kind is already installed: $(kind version)"
     fi
+    require_kind_version_for_podman "$CONTAINER_RUNTIME"
 }
 
 # Function to install kind
@@ -242,8 +246,8 @@ case "${1:-}" in
         echo ""
         echo "Environment variables:"
         echo "  CLUSTER_NAME        Name of the cluster (default: virt-platform-autopilot)"
-        echo "  KIND_VERSION        Version of Kind to install (default: v0.20.0)"
-        echo "  KUBERNETES_VERSION  Kubernetes version (default: v1.28.0)"
+        echo "  KIND_VERSION        Version of Kind to install (default: $MIN_KIND_VERSION_PODMAN)"
+        echo "  KUBERNETES_VERSION  Kubernetes version (default: $KUBERNETES_VERSION)"
         exit 1
         ;;
 esac
