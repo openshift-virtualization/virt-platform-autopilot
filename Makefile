@@ -108,7 +108,7 @@ docker-push: require-container-tool ## Push container image
 	$(CONTAINER_TOOL) push $(IMAGE_NAME)
 
 .PHONY: build-push-multi-arch
-build-push-multi-arch: ## Build and push multi-arch operator image (amd64, arm64, s390x)
+build-push-multi-arch: ## Build and push multi-arch operator image (amd64, arm64, s390x, ppc64le)
 	IMAGE_NAME=$(OPERATOR_IMAGE) DOCKER_FILE=Dockerfile ./hack/build-push-multi-arch-images.sh
 
 ##@ Deployment

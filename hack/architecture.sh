@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
-ARCHITECTURES=${ARCHITECTURES:-"amd64 arm64 s390x"}
+ARCHITECTURES=${ARCHITECTURES:-"amd64 arm64 s390x ppc64le"}
 
