@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/yaml"
 )
@@ -220,6 +221,9 @@ func NewRegistry(loader *Loader) (*Registry, error) {
 	if err := yaml.Unmarshal(data, catalog); err != nil {
 		return nil, fmt.Errorf("failed to parse asset catalog: %w", err)
 	}
+	if err := validateInspectionAssetKeys(catalog); err != nil {
+		return nil, err
+	}
 
 	// Derive RequiredCRD for each asset by parsing its template
 	for i := range catalog.Assets {
@@ -246,6 +250,24 @@ func NewRegistry(loader *Loader) (*Registry, error) {
 		catalog: catalog,
 		loader:  loader,
 	}, nil
+}
+
+// validateInspectionAssetKeys keeps the stable asset ID usable as the
+// <asset-id>.json key in the published golden ConfigMap. The key rule comes
+// from apimachinery rather than a local pattern: a hand-rolled character class
+// misses the leading-".." rejection, so a name like "..example" would pass
+// here and have its publication refused by the API server instead.
+// index and generation are reserved for the publisher's own entries.
+func validateInspectionAssetKeys(catalog *AssetCatalog) error {
+	for _, asset := range catalog.Assets {
+		if asset.Name == "" || asset.Name == "index" || asset.Name == "generation" {
+			return fmt.Errorf("asset name %q cannot be used as an inspection ConfigMap data key", asset.Name)
+		}
+		if errs := validation.IsConfigMapKey(asset.Name + ".json"); len(errs) > 0 {
+			return fmt.Errorf("asset name %q cannot be used as an inspection ConfigMap data key: %s", asset.Name, strings.Join(errs, "; "))
+		}
+	}
+	return nil
 }
 
 func resolveNodeDisruptionPolicyDependencies(assetList []AssetMetadata) error {

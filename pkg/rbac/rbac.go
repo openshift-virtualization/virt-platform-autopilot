@@ -58,6 +58,38 @@ var sensitiveKinds = map[string]bool{
 	"ClusterRoleBinding":         true,
 }
 
+// InspectionConfigMaps are the two reserved objects the Console inspection
+// publisher owns. Publication is name-scoped to exactly these.
+var InspectionConfigMaps = []string{
+	"virt-platform-autopilot-golden",
+	"virt-platform-autopilot-inspection",
+}
+
+// NamespacedRules returns the rules that must be granted in the Autopilot
+// namespace rather than cluster-wide. delete is the one this actually
+// withholds elsewhere: ConfigMap assets already require get, list, watch,
+// create, patch, and update cluster-wide, so keeping these namespaced bounds
+// what publication can remove, while the provenance check bounds what it
+// writes.
+//
+// Every install path has to deliver these. Kustomize and the local script
+// apply config/rbac/role_inspection.yaml; the OLM bundle carries them as the
+// CSV's namespaced permissions, from which OLM creates the Role and binding.
+// Without them the service account can create the reserved ConfigMaps but not
+// read them back, so publication fails on its first get and retries forever.
+func NamespacedRules() []Rule {
+	return []Rule{
+		// Inspection ConfigMaps are owned by the HCO. Owner reference admission
+		// requires delete on each dependent, so this stays name-scoped.
+		{
+			APIGroups:     []string{""},
+			Resources:     []string{"configmaps"},
+			ResourceNames: InspectionConfigMaps,
+			Verbs:         []string{"delete", "get", "patch", "update"},
+		},
+	}
+}
+
 // StaticRules returns the fixed infrastructure RBAC rules that every release of
 // virt-platform-autopilot requires, regardless of which asset templates are active.
 // The order is stable; the comment formatter in cmd/rbac-gen writes each rule by index.
@@ -161,6 +193,10 @@ func StaticRules() []Rule {
 			ResourceNames: []string{"virt-platform-autopilot-mc-staging"},
 			Verbs:         []string{"get", "patch", "update"},
 		},
+		// Inspection ConfigMap publication is intentionally NOT granted here.
+		// Those permissions live in a namespaced Role (config/rbac/role_inspection.yaml)
+		// bound in the Autopilot namespace so publication cannot touch a matching
+		// object in any other namespace.
 		// Rule 13: Loki block storage selection uses cluster StorageClasses.
 		{
 			APIGroups: []string{"storage.k8s.io"},
