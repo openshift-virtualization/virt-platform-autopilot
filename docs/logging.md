@@ -49,8 +49,12 @@ the HCO annotation provides storage configuration before the initial stack exist
 ## Collector permissions
 
 Autopilot creates collector bindings for application and infrastructure log
-collection and for writing to Loki. Audit collection is separately enabled by
-`platform.kubevirt.io/enable-audit-logging=true`.
+collection and for writing to Loki. Audit collection is additionally enabled by
+`platform.kubevirt.io/enable-audit-logging=true`, which extends logging rather
+than replacing it: the audit pipeline runs through the `ClusterLogForwarder`
+that `enable-logging=true` creates, so setting the audit annotation on its own
+collects nothing. Autopilot reports such a cluster as `partial` with reason
+`prerequisiteNotConfigured` instead of healthy.
 
 The Logging Operator supplies the referenced ClusterRoles. Autopilot's generated
 installation permissions include an explicit `bind` allowlist restricted to

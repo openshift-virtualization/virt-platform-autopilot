@@ -103,12 +103,18 @@ type Enablement struct {
 	Prerequisites []Prerequisite      `json:"prerequisites,omitempty"`
 }
 
+// EnablementControl is one selectable opt-in within a feature.
+// RequiresEnablement names sibling control IDs that must also be configured
+// before this one has any effect, so a consumer can offer them together
+// instead of letting an administrator turn on a sub-option that silently does
+// nothing. It is not the feature's Requires, which names operators.
 type EnablementControl struct {
-	ID         string            `json:"id"`
-	Label      string            `json:"label"`
-	Assets     []string          `json:"assets"`
-	Configured bool              `json:"configured"`
-	Action     *EnablementAction `json:"action,omitempty"`
+	ID                 string            `json:"id"`
+	Label              string            `json:"label"`
+	Assets             []string          `json:"assets"`
+	RequiresEnablement []string          `json:"requires_enablement,omitempty"`
+	Configured         bool              `json:"configured"`
+	Action             *EnablementAction `json:"action,omitempty"`
 }
 
 type Prerequisite struct {
@@ -200,6 +206,29 @@ func (s *Store) SetFeatures(catalog *assets.FeatureCatalog, enabledByName map[st
 	s.pruneLocked(catalog)
 }
 
+// unconfiguredPrerequisite reports whether a configured control depends on a
+// sibling control that is not configured.
+func unconfiguredPrerequisite(enablement *Enablement) bool {
+	if enablement == nil {
+		return false
+	}
+	configured := make(map[string]bool, len(enablement.Controls))
+	for _, control := range enablement.Controls {
+		configured[control.ID] = control.Configured
+	}
+	for _, control := range enablement.Controls {
+		if !control.Configured {
+			continue
+		}
+		for _, required := range control.RequiresEnablement {
+			if !configured[required] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func configuredControlAssets(feature assets.FeatureStatus, enablement *Enablement) []string {
 	if enablement == nil {
 		return feature.Assets
@@ -248,7 +277,7 @@ func enablement(feature assets.FeatureStatus, hco *unstructured.Unstructured, ku
 		if len(affectedAssets) == 0 {
 			affectedAssets = feature.Assets
 		}
-		entry := EnablementControl{ID: control.ID, Label: control.Label, Assets: affectedAssets, Configured: configured}
+		entry := EnablementControl{ID: control.ID, Label: control.Label, Assets: affectedAssets, RequiresEnablement: control.RequiresEnablement, Configured: configured}
 		if hco != nil {
 			// Bind the action to the inspected HCO instance: the test
 			// operation fails the whole patch if the object was replaced
@@ -390,6 +419,13 @@ func (s *Store) featuresWithAvailabilityLocked() []Feature {
 			feature.Availability, feature.Reason = "degraded", degradedReason
 		case pending:
 			feature.Availability, feature.Reason = "pending", "awaitingReconciliation"
+		case unconfiguredPrerequisite(feature.Enablement):
+			// An asset is assessed only when every control gating it is
+			// configured, so a sub-option enabled without the control it
+			// depends on assesses just its own exclusive assets. Those sync,
+			// and the feature would report healthy while the dependency that
+			// makes them useful was never turned on.
+			feature.Availability, feature.Reason = "partial", "prerequisiteNotConfigured"
 		case synced && excluded:
 			feature.Availability, feature.Reason = "partial", "someAssetsExcluded"
 		case synced && unmanaged:

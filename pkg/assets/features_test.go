@@ -259,6 +259,31 @@ func TestValidateFeatureControlsMatchAssetConditions(t *testing.T) {
 	}
 }
 
+// TestValidateFeatureControlPrerequisites covers the silent-typo case: a
+// prerequisite is resolved by control ID within the feature, so an unresolved
+// name would simply never block anything.
+func TestValidateFeatureControlPrerequisites(t *testing.T) {
+	core := AssetMetadata{Name: "core", Conditions: []AssetCondition{{Type: ConditionTypeAnnotation, Key: "platform.kubevirt.io/enable-example", Value: "true"}}}
+	sub := AssetMetadata{Name: "sub", Conditions: []AssetCondition{{Type: ConditionTypeAnnotation, Key: "platform.kubevirt.io/enable-example-sub", Value: "true"}}}
+	allAssets := []AssetMetadata{core, sub}
+	feature := func(requires ...string) FeatureMetadata {
+		return FeatureMetadata{ID: "example", Name: "Example", Assets: []string{"core", "sub"}, Enablement: []FeatureEnablementControl{
+			{ID: "core", Label: "Enable example", Annotation: "platform.kubevirt.io/enable-example", Value: "true", Assets: []string{"core"}},
+			{ID: "sub", Label: "Enable sub", Annotation: "platform.kubevirt.io/enable-example-sub", Value: "true", Assets: []string{"sub"}, RequiresEnablement: requires},
+		}}
+	}
+
+	if err := validateFeatureControls(feature("core"), allAssets); err != nil {
+		t.Fatalf("valid prerequisite rejected: %v", err)
+	}
+	if err := validateFeatureControls(feature("cores"), allAssets); err == nil {
+		t.Fatal("prerequisite naming an unknown control was accepted")
+	}
+	if err := validateFeatureControls(feature("sub"), allAssets); err == nil {
+		t.Fatal("self-referencing prerequisite was accepted")
+	}
+}
+
 func TestDeriveFeatureRolloutCoverage(t *testing.T) {
 	policy := AssetMetadata{Name: "policy", Component: "MachineConfiguration"}
 	protected := AssetMetadata{Name: "protected", Component: "MachineConfig", NodeDisruptionPolicy: &NodeDisruptionPolicyDependency{Asset: "policy"}}

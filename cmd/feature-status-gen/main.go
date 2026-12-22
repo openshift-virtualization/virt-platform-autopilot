@@ -192,14 +192,38 @@ func featureInstall(status assets.FeatureStatus) string {
 	if status.Install != "opt-in" || len(status.Enablement) == 0 {
 		return status.Install
 	}
+	annotations := make(map[string]string, len(status.Enablement))
+	for _, control := range status.Enablement {
+		annotations[control.ID] = control.Annotation + "=" + control.Value
+	}
 	mechanisms := make([]string, 0, len(status.Enablement)+len(status.Prerequisites))
 	for _, control := range status.Enablement {
-		mechanisms = append(mechanisms, "<code>"+control.Annotation+"="+control.Value+"</code>")
+		mechanism := "<code>" + control.Annotation + "=" + control.Value + "</code>"
+		// Without this the controls read as independent alternatives, and an
+		// administrator can enable a sub-option that collects nothing.
+		if required := requiredAnnotations(control, annotations); len(required) > 0 {
+			mechanism += " (requires " + strings.Join(required, ", ") + ")"
+		}
+		mechanisms = append(mechanisms, mechanism)
 	}
 	for _, prerequisite := range status.Prerequisites {
 		mechanisms = append(mechanisms, "requires <code>"+prerequisite.Name+"</code>")
 	}
 	return "<details><summary>opt-in</summary>" + strings.Join(mechanisms, "<br>") + "</details>"
+}
+
+// requiredAnnotations renders a control's prerequisites as the annotations an
+// administrator actually sets, rather than the control IDs the catalog uses
+// internally. Catalog validation guarantees each ID resolves to a sibling
+// control, so an unresolved one is skipped rather than printed raw.
+func requiredAnnotations(control assets.FeatureEnablementControl, annotations map[string]string) []string {
+	required := make([]string, 0, len(control.RequiresEnablement))
+	for _, id := range control.RequiresEnablement {
+		if annotation, found := annotations[id]; found {
+			required = append(required, "<code>"+annotation+"</code>")
+		}
+	}
+	return required
 }
 
 func featureRollout(status assets.FeatureStatus) string {
