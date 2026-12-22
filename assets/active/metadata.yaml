@@ -1443,6 +1443,9 @@ features:
         label: Collect audit logs
         annotation: platform.kubevirt.io/enable-audit-logging
         value: "true"
+        # Audit collection runs through the ClusterLogForwarder that
+        # logging-collector creates, so enabling it alone collects nothing.
+        requires_enablement: [logging]
         assets: [logging-collector-crb-audit, logging-audit-datasource, logging-audit-dashboard]
 
   - name: Incident Detection

@@ -162,12 +162,18 @@ type FeatureMetadata struct {
 
 // FeatureEnablementControl is an independently selectable explicit HCO
 // annotation. Assets is optional; an empty value means all feature assets.
+//
+// RequiresEnablement names sibling controls that must also be configured for
+// this one to do anything. It is deliberately not called requires: a feature's
+// Requires lists operator names, and reusing the key one level down would read
+// as a second operator list rather than a reference to another control.
 type FeatureEnablementControl struct {
-	ID         string   `json:"id"`
-	Label      string   `json:"label"`
-	Annotation string   `json:"annotation"`
-	Value      string   `json:"value"`
-	Assets     []string `json:"assets,omitempty"`
+	ID                 string   `json:"id"`
+	Label              string   `json:"label"`
+	Annotation         string   `json:"annotation"`
+	Value              string   `json:"value"`
+	Assets             []string `json:"assets,omitempty"`
+	RequiresEnablement []string `json:"requires_enablement,omitempty"`
 }
 
 // FeaturePrerequisiteMetadata names a stable, inspectable condition Console
