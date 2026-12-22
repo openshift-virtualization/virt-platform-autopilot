@@ -17,11 +17,65 @@ limitations under the License.
 package assets
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"sort"
 	"strings"
 )
+
+// FeatureEnabled evaluates configured feature intent with the same condition
+// evaluator as reconciliation. Explicit enable annotations and feature gates
+// count as user intent; hardware, topology, images, environment markers, and
+// HCO applicability determine runtime availability instead. Conditions from
+// separate assets are alternatives, not a feature-wide conjunction.
+func (r *Registry) FeatureEnabled(ctx context.Context, evaluator ConditionEvaluator) (map[string]bool, error) {
+	enabled := make(map[string]bool, len(r.catalog.Features))
+	assetByName := make(map[string]*AssetMetadata, len(r.catalog.Assets))
+	for i := range r.catalog.Assets {
+		assetByName[r.catalog.Assets[i].Name] = &r.catalog.Assets[i]
+	}
+	for _, feature := range r.catalog.Features {
+		hasOptInAsset := false
+		for _, asset := range resolveFeatureAssets(feature, r.catalog.Assets, assetByName) {
+			// An always-on prerequisite can contribute reconciliation evidence,
+			// but cannot express a user's intent to enable an opt-in feature.
+			if asset.Install == InstallModeAlways {
+				continue
+			}
+			hasOptInAsset = true
+			applies, err := featureAssetEnabled(ctx, asset, evaluator)
+			if err != nil {
+				return nil, fmt.Errorf("evaluate feature %q asset %q: %w", feature.Name, asset.Name, err)
+			}
+			if applies {
+				enabled[feature.Name] = true
+				break
+			}
+		}
+		if !hasOptInAsset {
+			enabled[feature.Name] = true
+		}
+	}
+	return enabled, nil
+}
+
+func featureAssetEnabled(ctx context.Context, asset *AssetMetadata, evaluator ConditionEvaluator) (bool, error) {
+	hasUserCondition := false
+	for _, condition := range asset.Conditions {
+		isUserCondition := condition.Type == ConditionTypeFeatureGate || condition.Type == ConditionTypeKubeVirtFeatureGate ||
+			(condition.Type == ConditionTypeAnnotation && strings.HasPrefix(condition.Key, "platform.kubevirt.io/enable-"))
+		if !isUserCondition {
+			continue
+		}
+		hasUserCondition = true
+		satisfied, err := evaluator.EvaluateCondition(ctx, condition)
+		if err != nil || !satisfied {
+			return false, err
+		}
+	}
+	return hasUserCondition, nil
+}
 
 // FrameworkStatus describes the maturity and opt-in gate of the autopilot framework.
 type FrameworkStatus struct {
@@ -49,6 +103,11 @@ type FeatureStatus struct {
 type FeatureCatalog struct {
 	Framework FrameworkStatus `json:"framework"`
 	Features  []FeatureStatus `json:"features"`
+	// AllAssets names every asset in the catalog, including the ones listed in
+	// excluded_assets. Feature membership alone is not catalog membership: an
+	// asset excluded from feature tracking is still reconciled and still has an
+	// observable state. It is not part of the generated feature-status document.
+	AllAssets []string `json:"-"`
 }
 
 // FeatureCatalog returns the derived feature catalog from the registry metadata.
@@ -109,9 +168,14 @@ func DeriveFeatureCatalog(catalog *AssetCatalog) (*FeatureCatalog, error) {
 	if err != nil {
 		return nil, err
 	}
+	assetNames := make([]string, 0, len(catalog.Assets))
+	for i := range catalog.Assets {
+		assetNames = append(assetNames, catalog.Assets[i].Name)
+	}
 	return &FeatureCatalog{
 		Framework: deriveFrameworkStatus(catalog),
 		Features:  statuses,
+		AllAssets: assetNames,
 	}, nil
 }
 

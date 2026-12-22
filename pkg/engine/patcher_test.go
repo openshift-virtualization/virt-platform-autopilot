@@ -544,7 +544,7 @@ func TestCleanupExcludedAsset(t *testing.T) {
 	}
 
 	// Asset is now excluded (e.g. removed from the allowlist).
-	p.CleanupExcludedAsset(assetMeta, renderCtx)
+	p.CleanupExcludedAsset(assetMeta, renderCtx, "conditionNotMet")
 
 	if count := testutil.CollectAndCount(observability.ComplianceStatus); count != 0 {
 		t.Errorf("compliance_status series count = %d after CleanupExcludedAsset, want 0", count)
@@ -611,5 +611,36 @@ func TestCountJSONPatchOperations(t *testing.T) {
 				t.Errorf("countJSONPatchOperations() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestSameJSONContentIgnoresNumericDecodingDifferences guards the override
+// marker against a false positive. ApplyJSONPatch round-trips the object
+// through encoding/json, turning the rendered int64 into a float64, so a
+// no-op patch would otherwise be published as a user customization.
+func TestSameJSONContentIgnoresNumericDecodingDifferences(t *testing.T) {
+	rendered := &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "v1",
+		"kind":       "ConfigMap",
+		"metadata":   map[string]any{"name": "probe"},
+		"spec":       map[string]any{"replicas": int64(60), "mode": "Predictive"},
+	}}
+	roundTripped := rendered.DeepCopy()
+	_ = unstructured.SetNestedField(roundTripped.Object, float64(60), "spec", "replicas")
+
+	if !sameJSONContent(rendered, roundTripped) {
+		t.Error("numeric decoding difference must not count as a change")
+	}
+
+	changed := rendered.DeepCopy()
+	_ = unstructured.SetNestedField(changed.Object, float64(61), "spec", "replicas")
+	if sameJSONContent(rendered, changed) {
+		t.Error("a real numeric change must still count as a change")
+	}
+
+	retyped := rendered.DeepCopy()
+	_ = unstructured.SetNestedField(retyped.Object, "60", "spec", "replicas")
+	if sameJSONContent(rendered, retyped) {
+		t.Error("a number replaced by a string must count as a change")
 	}
 }
