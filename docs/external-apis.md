@@ -78,6 +78,36 @@ MachineConfig change.
 `perses.dev/v1alpha2` `PersesDashboard`, are optional operator APIs. Missing
 CRDs skip only their assets. Do not make their absence a controller-wide error.
 
+### Admission authorization shims
+
+An owning operator may gate writes to an API it serves behind a second RBAC
+check in a *virtual* API group: a group that serves no resources and exists
+only as an authorization token. Real permission on the resource is not enough.
+The write is intercepted, a SubjectAccessReview runs against the virtual group
+in the request's namespace, and the write is denied when it fails.
+
+Cluster Observability Operator 1.5.7 and later does this for Perses through
+`authorization.observability.openshift.io`, so Autopilot's `perses.dev` grant
+alone no longer authorizes its dashboards and datasources. The check runs on
+dry-run applies too, so drift detection is denied along with the write.
+
+These grants are declared in `pkg/rbac.authorizationShims` and emitted by
+`make generate-rbac` for the protected resources the catalog actually manages.
+Adding an operator that hardens this way is one entry. Confirm the covered
+resources against the policy itself rather than inferring them from a denial
+message, which names only the resource that happened to be written. For COO
+the set is `protectedResources()` in `pkg/operator/admission.go` on the
+`release-coo-1.5` branch; on a live cluster, read `matchConstraints` from
+`oc get validatingadmissionpolicy <policy> -o yaml`.
+`oc auth can-i` cannot answer this question, because it resolves the resource
+through discovery and so always reports "no" for a virtual resource whether or
+not the permission is held.
+
+Granting the companion permission is not a bypass of the gate. The gate exists
+to distinguish a deliberate grant from one OLM aggregated into `admin`/`edit`
+without anyone deciding to, and the shim table is where that decision is
+recorded.
+
 ### Kube Descheduler
 
 `operator.openshift.io/v1`, kind `KubeDescheduler`, is optional and is gated by
