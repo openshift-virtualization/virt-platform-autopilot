@@ -723,3 +723,162 @@ roleRef:
 		t.Fatalf("bind rules = %#v, want explicit allowlist %#v", bindRules, want)
 	}
 }
+
+// ---- AuthorizationShimRules ----
+
+func TestAuthorizationShimRules_GrantsVirtualGroupForManagedPersesResources(t *testing.T) {
+	fsys := makeFS(map[string]string{
+		"active/observability/dashboard.yaml": `
+apiVersion: perses.dev/v1alpha1
+kind: PersesDashboard
+metadata:
+  name: autopilot-asset-health
+  namespace: openshift-cnv
+`,
+	})
+
+	rules, err := AuthorizationShimRules(fsys)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(rules) != 1 {
+		t.Fatalf("expected 1 shim rule, got %d: %+v", len(rules), rules)
+	}
+
+	rule := rules[0]
+	if !reflect.DeepEqual(rule.APIGroups, []string{"authorization.observability.openshift.io"}) {
+		t.Errorf("shim apiGroups = %v", rule.APIGroups)
+	}
+	// Only the dashboard is managed here, so the datasource must not be granted.
+	if !reflect.DeepEqual(rule.Resources, []string{"persesdashboards"}) {
+		t.Errorf("shim resources = %v, want only persesdashboards", rule.Resources)
+	}
+	if !reflect.DeepEqual(rule.Verbs, []string{"create", "update"}) {
+		t.Errorf("shim verbs = %v, want create+update", rule.Verbs)
+	}
+	// A virtual group serves no objects, so a read verb here would be meaningless.
+	for _, verb := range []string{"get", "list", "watch", "delete"} {
+		if slices.Contains(rule.Verbs, verb) {
+			t.Errorf("shim rule must not grant %q", verb)
+		}
+	}
+}
+
+func TestAuthorizationShimRules_NoGrantWithoutAManagedProtectedResource(t *testing.T) {
+	fsys := makeFS(map[string]string{
+		"active/component/cm.yaml": `
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: unrelated
+  namespace: openshift-cnv
+`,
+	})
+
+	rules, err := AuthorizationShimRules(fsys)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(rules) != 0 {
+		t.Errorf("shim rules for a catalog with no protected resource = %+v, want none", rules)
+	}
+}
+
+func TestAuthorizationShimRules_MirrorsHowTheCatalogReachesEachResource(t *testing.T) {
+	fsys := makeFS(map[string]string{
+		"active/observability/dashboard.yaml": `
+apiVersion: perses.dev/v1alpha1
+kind: PersesDashboard
+metadata:
+  name: autopilot-asset-health
+  namespace: openshift-cnv
+`,
+		"tombstones/retired-datasource.yaml": `
+apiVersion: perses.dev/v1alpha1
+kind: PersesDatasource
+metadata:
+  name: retired
+  namespace: openshift-cnv
+`,
+	})
+
+	rules, err := AuthorizationShimRules(fsys)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// Two verb sets, so two rules. delete must not leak to the untombstoned
+	// dashboard just because a neighbour in the same virtual group needs it, and
+	// the datasource, which only a tombstone reaches, is deleted and never
+	// written: granting it create or update would exceed what we do with it.
+	byResource := map[string][]string{}
+	for _, rule := range rules {
+		for _, resource := range rule.Resources {
+			byResource[resource] = rule.Verbs
+		}
+	}
+	if got := byResource["persesdashboards"]; !reflect.DeepEqual(got, []string{"create", "update"}) {
+		t.Errorf("active-only persesdashboards verbs = %v, want create+update", got)
+	}
+	if got := byResource["persesdatasources"]; !reflect.DeepEqual(got, []string{"delete"}) {
+		t.Errorf("tombstone-only persesdatasources verbs = %v, want delete alone", got)
+	}
+}
+
+func TestAuthorizationShimRules_GrantsAllThreeWhenActiveAndTombstoned(t *testing.T) {
+	fsys := makeFS(map[string]string{
+		"active/observability/dashboard.yaml": `
+apiVersion: perses.dev/v1alpha1
+kind: PersesDashboard
+metadata:
+  name: autopilot-asset-health
+  namespace: openshift-cnv
+`,
+		"tombstones/retired-dashboard.yaml": `
+apiVersion: perses.dev/v1alpha1
+kind: PersesDashboard
+metadata:
+  name: retired
+  namespace: openshift-cnv
+`,
+	})
+
+	rules, err := AuthorizationShimRules(fsys)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(rules) != 1 {
+		t.Fatalf("expected a single rule, got %d: %+v", len(rules), rules)
+	}
+	// Autopilot both applies and retires dashboards, so it needs every write verb.
+	if got := rules[0].Verbs; !reflect.DeepEqual(got, []string{"create", "delete", "update"}) {
+		t.Errorf("verbs for a resource both applied and tombstoned = %v, want all three", got)
+	}
+}
+
+func TestAllRules_IncludesAuthorizationShimGrants(t *testing.T) {
+	fsys := makeFS(map[string]string{
+		"active/observability/dashboard.yaml": `
+apiVersion: perses.dev/v1alpha1
+kind: PersesDashboard
+metadata:
+  name: autopilot-asset-health
+  namespace: openshift-cnv
+`,
+	})
+
+	rules, err := AllRules(fsys)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var found bool
+	for _, rule := range rules {
+		if slices.Contains(rule.APIGroups, "authorization.observability.openshift.io") {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("AllRules omitted the authorization shim grant; the CSV bundle would ship without it")
+	}
+}

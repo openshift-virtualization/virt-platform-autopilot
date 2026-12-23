@@ -444,3 +444,19 @@ rules:
       - patch
       - update
       - watch
+  # ========================================
+  # Admission Authorization Shims (virtual API groups)
+  #
+  # These groups serve no resources. An owning operator's admission policy
+  # demands permission here in addition to real access on the resource, so
+  # that a deliberate grant is distinguishable from one OLM aggregated into
+  # admin/edit. Declared in pkg/rbac.authorizationShims.
+  # ========================================
+  - apiGroups:
+      - authorization.observability.openshift.io
+    resources:
+      - persesdashboards
+      - persesdatasources
+    verbs:
+      - create
+      - update
