@@ -367,9 +367,11 @@ spec:
                 format: int32
                 minimum: 1
                 type: integer
-              controller_snapshot_removal_timeout_minuts:
+              controller_snapshot_removal_timeout_minutes:
                 default: 120
-                description: Snapshot removal timeout in minutes.
+                description: |-
+                  Snapshot removal timeout in minutes.
+                  Controller env default remains 120 when unset.
                 format: int32
                 minimum: 1
                 type: integer
@@ -409,13 +411,6 @@ spec:
                 format: int32
                 minimum: 1
                 type: integer
-              controller_vsphere_incremental_backup:
-                default: "true"
-                description: Use vSphere incremental backup.
-                enum:
-                - "true"
-                - "false"
-                type: string
               controller_vsphere_tag_fetch_concurrency:
                 description: vSphere tag fetch concurrency. Defaults to 10 when unset.
                 format: int32
@@ -448,6 +443,26 @@ spec:
               copy_appliance_template_memory_mib:
                 default: "4096"
                 description: Default OVF memory in MiB for copy appliance templates.
+                type: string
+              deep_inspection_container_limits_cpu:
+                default: 2000m
+                description: Deep inspection CPU limit.
+                pattern: ^[0-9]+(\.[0-9]+)?(m|k|M|G|T|P|E|Ki|Mi|Gi|Ti|Pi|Ei)?$
+                type: string
+              deep_inspection_container_limits_memory:
+                default: 4Gi
+                description: Deep inspection memory limit.
+                pattern: ^[0-9]+(\.[0-9]+)?(m|k|M|G|T|P|E|Ki|Mi|Gi|Ti|Pi|Ei)?$
+                type: string
+              deep_inspection_container_requests_cpu:
+                default: 100m
+                description: Deep inspection CPU request.
+                pattern: ^[0-9]+(\.[0-9]+)?(m|k|M|G|T|P|E|Ki|Mi|Gi|Ti|Pi|Ei)?$
+                type: string
+              deep_inspection_container_requests_memory:
+                default: 512Mi
+                description: Deep inspection memory request.
+                pattern: ^[0-9]+(\.[0-9]+)?(m|k|M|G|T|P|E|Ki|Mi|Gi|Ti|Pi|Ei)?$
                 type: string
               deep_inspection_image_fqin:
                 description: Deep inspection image. Optional. If left empty, the operator
