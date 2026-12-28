@@ -356,6 +356,9 @@
             "logging-collector-crb-audit",
             "logging-audit-datasource",
             "logging-audit-dashboard"
+          ],
+          "requires_enablement": [
+            "logging"
           ]
         }
       ]

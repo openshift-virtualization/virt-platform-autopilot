@@ -247,6 +247,77 @@ func TestConfiguredControlSelectsOnlyItsAssetsForAvailability(t *testing.T) {
 	}
 }
 
+// TestSubOptionWithoutItsPrerequisiteIsNotReportedHealthy mirrors the logging
+// catalog: audit collection runs through the ClusterLogForwarder that the core
+// control creates. Enabling audit alone assesses only the audit-exclusive
+// binding, which syncs, so without the prerequisite the feature would report
+// healthy while collecting nothing.
+func TestSubOptionWithoutItsPrerequisiteIsNotReportedHealthy(t *testing.T) {
+	catalog := &assets.FeatureCatalog{Features: []assets.FeatureStatus{{
+		ID: "logging", Name: "Logging", Assets: []string{"core", "audit-binding", "audit-dashboard"},
+		Enablement: []assets.FeatureEnablementControl{
+			{ID: "core", Label: "Enable logging", Annotation: "platform.kubevirt.io/enable-logging", Value: "true",
+				Assets: []string{"core", "audit-dashboard"}},
+			{ID: "audit", Label: "Collect audit logs", Annotation: "platform.kubevirt.io/enable-audit-logging", Value: "true",
+				Assets: []string{"audit-binding", "audit-dashboard"}, RequiresEnablement: []string{"core"}},
+		},
+	}}}
+
+	snapshot := func(t *testing.T, annotations map[string]string, synced ...string) Feature {
+		t.Helper()
+		store := NewStore()
+		for _, id := range synced {
+			object := &unstructured.Unstructured{}
+			object.SetKind("ConfigMap")
+			object.SetName(id)
+			store.ObserveAsset(id, object, "synced", "")
+		}
+		hco := &unstructured.Unstructured{}
+		hco.SetAnnotations(annotations)
+		store.SetFeatures(catalog, map[string]bool{"Logging": true}, hco, nil)
+		return store.Snapshot().Features[0]
+	}
+
+	audit := snapshot(t, map[string]string{"platform.kubevirt.io/enable-audit-logging": "true"}, "audit-binding")
+	if audit.Availability != "partial" || audit.Reason != "prerequisiteNotConfigured" {
+		t.Fatalf("audit without its prerequisite = %q/%q, want partial/prerequisiteNotConfigured", audit.Availability, audit.Reason)
+	}
+
+	// The prerequisite only constrains the control that declares it: the core
+	// control stands alone, and its dual-gated dashboard stays unassessed.
+	core := snapshot(t, map[string]string{"platform.kubevirt.io/enable-logging": "true"}, "core")
+	if core.Availability != "healthy" || core.Reason != "" {
+		t.Fatalf("core alone = %q/%q, want healthy", core.Availability, core.Reason)
+	}
+
+	both := snapshot(t, map[string]string{
+		"platform.kubevirt.io/enable-logging":       "true",
+		"platform.kubevirt.io/enable-audit-logging": "true",
+	}, "core", "audit-binding", "audit-dashboard")
+	if both.Availability != "healthy" || both.Reason != "" {
+		t.Fatalf("fully configured = %q/%q, want healthy", both.Availability, both.Reason)
+	}
+}
+
+// TestEnablementControlPublishesItsPrerequisites keeps the dependency visible
+// to a consumer, so it can offer the prerequisite alongside the sub-option
+// instead of only reporting the feature as partial afterwards.
+func TestEnablementControlPublishesItsPrerequisites(t *testing.T) {
+	feature := assets.FeatureStatus{
+		Assets: []string{"core", "audit"},
+		Enablement: []assets.FeatureEnablementControl{
+			{ID: "core", Label: "Enable logging", Annotation: "platform.kubevirt.io/enable-logging", Value: "true", Assets: []string{"core"}},
+			{ID: "audit", Label: "Collect audit logs", Annotation: "platform.kubevirt.io/enable-audit-logging", Value: "true",
+				Assets: []string{"audit"}, RequiresEnablement: []string{"core"}},
+		},
+	}
+	got := enablement(feature, nil, nil)
+	if len(got.Controls) != 2 || len(got.Controls[0].RequiresEnablement) != 0 ||
+		len(got.Controls[1].RequiresEnablement) != 1 || got.Controls[1].RequiresEnablement[0] != "core" {
+		t.Fatalf("published controls = %#v, want audit requiring core", got.Controls)
+	}
+}
+
 func TestRolloutReportsPartialNDPProtection(t *testing.T) {
 	got := rollout(assets.FeatureStatus{Rollout: &assets.FeatureRollout{ExpectedDisruption: "nodeRebootPossible", Coverage: "partial", PolicyAssetIDs: []string{"thp-tuning-node-disruption-policy"}}})
 	if !got.ContainsMachineConfig || got.ExpectedDisruption != "nodeRebootPossible" || got.RebootAvoidance.Coverage != "partial" {

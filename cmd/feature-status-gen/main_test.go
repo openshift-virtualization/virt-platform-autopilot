@@ -23,6 +23,29 @@ import (
 	"github.com/kubevirt/virt-platform-autopilot/pkg/assets"
 )
 
+// TestFeatureInstallShowsControlPrerequisites keeps a dependent sub-option
+// from reading as an independent alternative in the table: listing the
+// annotations side by side invites enabling audit collection on its own, which
+// collects nothing. The prerequisite is shown as the annotation an
+// administrator sets, not as the catalog's internal control ID.
+func TestFeatureInstallShowsControlPrerequisites(t *testing.T) {
+	got := featureInstall(assets.FeatureStatus{
+		Install: "opt-in",
+		Enablement: []assets.FeatureEnablementControl{
+			{ID: "logging", Label: "Enable logging", Annotation: "platform.kubevirt.io/enable-logging", Value: "true"},
+			{ID: "audit-logging", Label: "Collect audit logs", Annotation: "platform.kubevirt.io/enable-audit-logging", Value: "true",
+				RequiresEnablement: []string{"logging"}},
+		},
+	})
+	want := "<code>platform.kubevirt.io/enable-audit-logging=true</code> (requires <code>platform.kubevirt.io/enable-logging=true</code>)"
+	if !strings.Contains(got, want) {
+		t.Fatalf("install cell does not contain %q:\n%s", want, got)
+	}
+	if strings.Contains(got, "<code>platform.kubevirt.io/enable-logging=true</code> (requires") {
+		t.Fatalf("a control without prerequisites must not gain a requires clause:\n%s", got)
+	}
+}
+
 func TestRenderTableIncludesCompactControlsAndRollout(t *testing.T) {
 	table := renderTable(assets.FrameworkStatus{Maturity: "GA"}, []assets.FeatureStatus{{
 		Name: "CPU Manager", Description: "Pins CPUs", Maturity: "DP", Install: "opt-in",

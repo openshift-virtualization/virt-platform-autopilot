@@ -301,6 +301,28 @@ func validateFeatureEnablementControls(feature FeatureMetadata, featureAssets ma
 			return fmt.Errorf("feature %q enablement control %q does not match an asset condition", feature.Name, control.ID)
 		}
 	}
+	return validateFeatureControlPrerequisites(feature)
+}
+
+// validateFeatureControlPrerequisites checks that every prerequisite names a
+// sibling control. A prerequisite is resolved by ID within the same feature,
+// so a typo would otherwise be silent: the control would simply never be
+// reported as blocked.
+func validateFeatureControlPrerequisites(feature FeatureMetadata) error {
+	ids := make(map[string]bool, len(feature.Enablement))
+	for _, control := range feature.Enablement {
+		ids[control.ID] = true
+	}
+	for _, control := range feature.Enablement {
+		for _, required := range control.RequiresEnablement {
+			if required == control.ID {
+				return fmt.Errorf("feature %q enablement control %q requires itself", feature.Name, control.ID)
+			}
+			if !ids[required] {
+				return fmt.Errorf("feature %q enablement control %q requires unknown control %q", feature.Name, control.ID, required)
+			}
+		}
+	}
 	return nil
 }
 

@@ -351,6 +351,40 @@ When documenting dependencies there, use:
 - `requires`: Hard dependencies required for the feature to function at all.
 - `recommended`: Optional integrations that improve UX/visibility (for example dashboards or UI plugins) but are not required for core behavior.
 
+A feature may expose several `enablement` controls, each an independently
+selectable annotation. Within a control, use:
+
+- `requires_enablement`: Sibling control IDs that must also be configured for
+  this control to do anything. This is not `requires`, which names operators.
+
+Declare it whenever a control is a sub-option of another rather than a peer of
+it, which is the case when enabling it alone produces no working behavior.
+Audit logging is the worked example: its collection runs through the
+`ClusterLogForwarder` that the core logging control creates, so
+`enable-audit-logging` on its own collects nothing.
+
+Without the declaration an asset gated on both annotations is simply not
+assessed while either gate is off, so the feature reports healthy on a
+configuration that does nothing. With it, the feature reports `partial` with
+reason `prerequisiteNotConfigured`, the dependency is published to inspection
+consumers so they can offer both controls together, and the README table shows
+the prerequisite annotation beside the control. Each referenced ID is validated
+against the feature's own controls, so a typo fails catalog loading rather than
+silently never blocking.
+
+```yaml
+enablement:
+  - id: logging
+    label: Enable logging
+    annotation: platform.kubevirt.io/enable-logging
+    value: "true"
+  - id: audit-logging
+    label: Collect audit logs
+    annotation: platform.kubevirt.io/enable-audit-logging
+    value: "true"
+    requires_enablement: [logging]
+```
+
 Example:
 
 ```yaml
