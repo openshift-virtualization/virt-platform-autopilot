@@ -53,6 +53,12 @@ func main() {
 		os.Exit(1)
 	}
 
+	shimRules, err := rbac.AuthorizationShimRules(assetFS)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error deriving authorization shim rules: %v\n", err)
+		os.Exit(1)
+	}
+
 	if !*dryRun {
 		fmt.Printf("Found %d unique resource types\n", len(dynamicRules))
 		fmt.Printf("Generated %d dynamic RBAC rules\n", len(dynamicRules))
@@ -71,7 +77,7 @@ metadata:
 rules:
 `
 
-	rulesYAML := formatRulesWithComments(staticRules, transitiveRules, dynamicRules)
+	rulesYAML := formatRulesWithComments(staticRules, transitiveRules, dynamicRules, shimRules)
 	output := header + rulesYAML
 
 	if *dryRun {
@@ -84,13 +90,14 @@ rules:
 		os.Exit(1)
 	}
 
-	total := len(staticRules) + len(transitiveRules) + len(dynamicRules)
+	total := len(staticRules) + len(transitiveRules) + len(dynamicRules) + len(shimRules)
 	fmt.Printf("✓ RBAC ClusterRole written to %s\n", outputFile)
-	fmt.Printf("  Total rules: %d (%d static + %d transitive + %d dynamic)\n", total, len(staticRules), len(transitiveRules), len(dynamicRules))
+	fmt.Printf("  Total rules: %d (%d static + %d transitive + %d dynamic + %d authorization shim)\n",
+		total, len(staticRules), len(transitiveRules), len(dynamicRules), len(shimRules))
 }
 
 // formatRulesWithComments renders all rules as YAML with human-readable section comments.
-func formatRulesWithComments(static, transitive, dynamic []rbac.Rule) string {
+func formatRulesWithComments(static, transitive, dynamic, shims []rbac.Rule) string {
 	var b strings.Builder
 
 	b.WriteString("  # ========================================\n")
@@ -138,6 +145,20 @@ func formatRulesWithComments(static, transitive, dynamic []rbac.Rule) string {
 			}
 		}
 		writeRule(&b, rule)
+	}
+
+	if len(shims) > 0 {
+		b.WriteString("  # ========================================\n")
+		b.WriteString("  # Admission Authorization Shims (virtual API groups)\n")
+		b.WriteString("  #\n")
+		b.WriteString("  # These groups serve no resources. An owning operator's admission policy\n")
+		b.WriteString("  # demands permission here in addition to real access on the resource, so\n")
+		b.WriteString("  # that a deliberate grant is distinguishable from one OLM aggregated into\n")
+		b.WriteString("  # admin/edit. Declared in pkg/rbac.authorizationShims.\n")
+		b.WriteString("  # ========================================\n")
+		for _, rule := range shims {
+			writeRule(&b, rule)
+		}
 	}
 
 	return b.String()

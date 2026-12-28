@@ -323,6 +323,187 @@ func mergeTransitiveRules(collected []policyRule) []Rule {
 	return result
 }
 
+// AuthorizationShim describes a third-party admission policy that gates writes to
+// resources this operator manages behind a second RBAC check in a "virtual" API
+// group: a group with no CRDs and no stored objects, used purely as an
+// authorization token. Real permission on the resource is not sufficient. The
+// owning operator intercepts the write, runs a SubjectAccessReview against
+// VirtualGroup in the request's namespace, and denies the write when it fails.
+//
+// The virtual group cannot be derived from the resource's own API group. It names
+// the operator that owns the gate rather than the resource, and a single gate
+// commonly protects several unrelated groups, so the mapping has to be declared.
+//
+// Granting the companion permission is not a bypass. The gate exists to separate a
+// deliberate grant from one OLM aggregated into admin/edit without anyone deciding
+// to; declaring the shim here is the deliberate act it asks for.
+type AuthorizationShim struct {
+	// Policy is the admission policy that enforces the check. Recorded for
+	// traceability when a denial has to be matched back to its cause.
+	Policy string
+	// VirtualGroup is the API group the companion grant must name.
+	VirtualGroup string
+	// Protects maps a real API group to the resources within it that the policy
+	// gates.
+	Protects map[string][]string
+}
+
+// authorizationShims are the admission gates known to cover resources in this
+// catalog. Keep entries narrow: list only resources the gate actually protects,
+// because every entry here widens the generated ClusterRole.
+//
+// Adding an operator that hardens this way is a single entry. Confirm the covered
+// resource list against the policy on a live cluster first, with
+//
+//	oc get validatingadmissionpolicy <policy> -o yaml
+//
+// and read matchConstraints. Do not infer it from a denial message, which names
+// only the resource that happened to be written, and do not use `oc auth can-i`,
+// which resolves through discovery and so always answers "no" for a virtual
+// resource whether or not the permission is held.
+var authorizationShims = []AuthorizationShim{
+	{
+		// Cluster Observability Operator 1.5.7+ (CVE-2026-111943). Autopilot
+		// manages Perses dashboards and datasources in the HCO namespace and in
+		// kubevirt-metrics-exporter; without this grant every apply, including the
+		// dry-run apply that drift detection performs, is denied.
+		//
+		// The protected set is protectedResources() in pkg/operator/admission.go on
+		// the operator's release-coo-1.5 branch: monitoring.rhobs (monitoringstacks,
+		// servicemonitors, prometheuses, prometheusagents, alertmanagers,
+		// thanosrulers), observability.openshift.io (observabilityinstallers), and
+		// perses.dev (perses, persesdatasources, persesdashboards), each restricted
+		// to NamespacedScope.
+		//
+		// Only perses.dev overlaps this catalog. UIPlugin is deliberately absent:
+		// observability.openshift.io is protected only for observabilityinstallers,
+		// and UIPlugin is cluster-scoped besides. Our ServiceMonitor and
+		// PrometheusRule assets are monitoring.coreos.com, not the monitoring.rhobs
+		// fork the policy guards.
+		Policy:       "authorize-cr-writes.observability.openshift.io",
+		VirtualGroup: "authorization.observability.openshift.io",
+		Protects: map[string][]string{
+			"perses.dev": {"persesdashboards", "persesdatasources"},
+		},
+	},
+}
+
+// AuthorizationShimRules returns the companion virtual-group grants that
+// third-party admission policies require for the resources discovered in fsys.
+//
+// The rules are derived from the catalog rather than hardcoded, so the grant never
+// exceeds what this operator actually writes: a shim entry for a resource no asset
+// manages produces nothing. Verbs mirror the real access: create and update for a
+// resource an active asset applies, since a policy of this kind evaluates patch as
+// update, and delete for one a tombstone retires. A resource that is both gets all
+// three; one that is only tombstoned gets delete alone. get, list, and watch are
+// never granted, as a virtual group has nothing to read.
+func AuthorizationShimRules(fsys fs.FS) ([]Rule, error) {
+	managed, err := catalogPresence(fsys)
+	if err != nil {
+		return nil, err
+	}
+
+	var rules []Rule
+	for _, shim := range authorizationShims {
+		rules = append(rules, shimRules(shim, managed)...)
+	}
+	return rules, nil
+}
+
+// resourcePresence records how the catalog reaches a resource. The two facts
+// grant different verbs, so they are kept apart: one that appears only in
+// tombstones is deleted and never written, and granting it create and update
+// would exceed what this operator does with it.
+type resourcePresence struct{ active, tombstoned bool }
+
+// catalogPresence maps "<group>/<resource>" to how the catalog reaches it.
+//
+// extractResources cannot answer this. For a non-sensitive kind its
+// deduplication key ignores the object name, so a resource that is both applied
+// and retired collapses into a single entry whose NeedsDelete is flipped in
+// place, leaving it indistinguishable from a tombstone-only resource. Scanning
+// the two directories under separate seen sets keeps both facts.
+func catalogPresence(fsys fs.FS) (map[string]resourcePresence, error) {
+	managed := make(map[string]resourcePresence)
+
+	for _, dir := range []struct {
+		path      string
+		tombstone bool
+	}{{"active", false}, {"tombstones", true}} {
+		var found []Resource
+		if err := scanDirectory(fsys, dir.path, make(map[string]bool), &found, dir.tombstone); err != nil {
+			// An absent directory is not an error: a catalog may have no tombstones.
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			return nil, fmt.Errorf("failed to scan %s directory: %w", dir.path, err)
+		}
+		for _, resource := range found {
+			group, _, plural := parseGVK(resource.APIVersion, resource.Kind)
+			key := group + "/" + plural
+			seen := managed[key]
+			if dir.tombstone {
+				seen.tombstoned = true
+			} else {
+				seen.active = true
+			}
+			managed[key] = seen
+		}
+	}
+	return managed, nil
+}
+
+// shimRules builds one gate's companion grants, emitting a rule per distinct verb
+// set so a tombstoned resource does not hand delete to its untombstoned
+// neighbours in the same virtual group.
+func shimRules(shim AuthorizationShim, managed map[string]resourcePresence) []Rule {
+	byVerbs := make(map[string][]string)
+	for group, protected := range shim.Protects {
+		for _, plural := range protected {
+			seen, ok := managed[group+"/"+plural]
+			if !ok {
+				continue
+			}
+			byVerbs[shimVerbs(seen)] = append(byVerbs[shimVerbs(seen)], plural)
+		}
+	}
+
+	verbSets := make([]string, 0, len(byVerbs))
+	for verbs := range byVerbs {
+		verbSets = append(verbSets, verbs)
+	}
+	sort.Strings(verbSets)
+
+	rules := make([]Rule, 0, len(verbSets))
+	for _, verbs := range verbSets {
+		plurals := byVerbs[verbs]
+		sort.Strings(plurals)
+		rules = append(rules, Rule{
+			APIGroups: []string{shim.VirtualGroup},
+			Resources: plurals,
+			Verbs:     strings.Split(verbs, ","),
+		})
+	}
+	return rules
+}
+
+// shimVerbs returns the comma-joined verb set a presence earns, alphabetical by
+// construction so it matches the order of the generated rules.
+func shimVerbs(seen resourcePresence) string {
+	var verbs []string
+	if seen.active {
+		verbs = append(verbs, "create")
+	}
+	if seen.tombstoned {
+		verbs = append(verbs, "delete")
+	}
+	if seen.active {
+		verbs = append(verbs, "update")
+	}
+	return strings.Join(verbs, ",")
+}
+
 // DynamicRules returns only the rules derived from managed resource GVKs in the assets.
 func DynamicRules(fsys fs.FS) ([]Rule, error) {
 	resources, err := extractResources(fsys)
@@ -334,7 +515,8 @@ func DynamicRules(fsys fs.FS) ([]Rule, error) {
 
 // AllRules returns the complete set of RBAC rules for the given asset FS:
 // static infrastructure rules, transitive rules from managed ClusterRole/Role assets,
-// and dynamic rules derived from managed resource GVKs.
+// dynamic rules derived from managed resource GVKs, and the companion virtual-group
+// grants that third-party admission policies demand alongside them.
 //
 // fsys must be rooted at the assets directory: it should contain active/ and tombstones/
 // as immediate subdirectories. Both os.DirFS("assets") and the embedded assets.EmbeddedFS
@@ -348,8 +530,13 @@ func AllRules(fsys fs.FS) ([]Rule, error) {
 	if err != nil {
 		return nil, err
 	}
+	shims, err := AuthorizationShimRules(fsys)
+	if err != nil {
+		return nil, err
+	}
 	rules := append(StaticRules(), transitive...)
-	return append(rules, dynamic...), nil
+	rules = append(rules, dynamic...)
+	return append(rules, shims...), nil
 }
 
 // parseGVK extracts the API group, version, and plural resource name from an apiVersion
