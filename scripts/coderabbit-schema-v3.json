@@ -886,7 +886,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable ShellCheck | ShellCheck is a static analysis tool that finds bugs in your shell. | Enable ShellCheck integration. | v0.11.0",
+                  "description": "Enable ShellCheck | ShellCheck is a static analysis tool that finds bugs in your shell. | Enable ShellCheck integration. | v0.12.0",
                   "type": "boolean"
                 }
               },
@@ -1001,7 +1001,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Biome | Biome is a fast formatter, linter, and analyzer for web projects. | Enable Biome integration. | v2.6.9",
+                  "description": "Enable Biome | Biome is a fast formatter, linter, and analyzer for web projects. | Enable Biome integration. | v2.6.10",
                   "type": "boolean"
                 }
               },
@@ -1014,7 +1014,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Hadolint | Hadolint is a Dockerfile linter. | Enable Hadolint integration. | v2.15.1",
+                  "description": "Enable Hadolint | Hadolint is a Dockerfile linter. | Enable Hadolint integration. | v2.16.1",
                   "type": "boolean"
                 }
               },
@@ -1044,7 +1044,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable PHPStan | PHPStan requires [config file](https://phpstan.org/config-reference#config-file) in your repository root. Please ensure that this file contains the `paths:` parameter. | v2.3.7",
+                  "description": "Enable PHPStan | PHPStan requires [config file](https://phpstan.org/config-reference#config-file) in your repository root. Please ensure that this file contains the `paths:` parameter. | v2.4.0",
                   "type": "boolean"
                 },
                 "level": {
@@ -1423,7 +1423,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Semgrep | Semgrep is a static analysis tool designed to scan code for security vulnerabilities and code quality issues. | Enable Semgrep integration. | v1.187.0",
+                  "description": "Enable Semgrep | Semgrep is a static analysis tool designed to scan code for security vulnerabilities and code quality issues. | Enable Semgrep integration. | v1.188.0",
                   "type": "boolean"
                 },
                 "config_file": {
@@ -1466,7 +1466,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable SQLFluff | SQLFluff is an open source, dialect-flexible and configurable SQL linter. | v4.5.0",
+                  "description": "Enable SQLFluff | SQLFluff is an open source, dialect-flexible and configurable SQL linter. | v4.6.0",
                   "type": "boolean"
                 },
                 "config_file": {
@@ -1483,7 +1483,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Squawk for Postgres migration linting | Detects unsafe schema changes that can cause downtime or blocking locks | v2.74.0",
+                  "description": "Enable Squawk for Postgres migration linting | Detects unsafe schema changes that can cause downtime or blocking locks | v2.75.0",
                   "type": "boolean"
                 }
               },
@@ -1548,7 +1548,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Shopify Theme Check | A linter for Shopify themes that helps you follow Shopify theme & Liquid best practices | cli 5.1.0 | theme 3.58.2",
+                  "description": "Enable Shopify Theme Check | A linter for Shopify themes that helps you follow Shopify theme & Liquid best practices | cli 5.2.3 | theme 3.58.2",
                   "type": "boolean"
                 }
               },
@@ -1691,7 +1691,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Blinter | Blinter is a linter for Windows batch files that provides comprehensive static analysis to identify syntax errors, security vulnerabilities, performance issues, and style problems. | v1.1.74",
+                  "description": "Enable Blinter | Blinter is a linter for Windows batch files that provides comprehensive static analysis to identify syntax errors, security vulnerabilities, performance issues, and style problems. | v1.1.76",
                   "type": "boolean"
                 }
               },
@@ -1730,7 +1730,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable SkillSpector | SkillSpector is a security scanner for AI agent skills. It detects vulnerabilities, malicious patterns, and security risks in SKILL.md manifests and MCP configurations. | v2.13.7",
+                  "description": "Enable SkillSpector | SkillSpector is a security scanner for AI agent skills. It detects vulnerabilities, malicious patterns, and security risks in SKILL.md manifests and MCP configurations. | v2.13.9",
                   "type": "boolean"
                 }
               },
