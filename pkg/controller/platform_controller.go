@@ -45,6 +45,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/source"
 
 	"github.com/kubevirt/virt-platform-autopilot/pkg/assets"
+	"github.com/kubevirt/virt-platform-autopilot/pkg/audit"
 	pkgcontext "github.com/kubevirt/virt-platform-autopilot/pkg/context"
 	"github.com/kubevirt/virt-platform-autopilot/pkg/engine"
 	"github.com/kubevirt/virt-platform-autopilot/pkg/observability"
@@ -266,9 +267,19 @@ func (r *PlatformReconciler) reconcile(ctx context.Context, req ctrl.Request) (_
 	} else if deletedCount > 0 {
 		logger.Info("MachineConfig tombstone processing completed", "deleted", deletedCount)
 	}
-	if metricErr != nil {
-		logger.Error(metricErr, "Dependency metric refresh incomplete, retrying reconciliation")
-		return ctrl.Result{}, metricErr
+	// Unstructured reads bypass the managed-label cache with our client options,
+	// so discovery also sees administrator-managed logging resources.
+	auditPrerequisites, auditErr := audit.Discover(ctx, r.Client)
+	if auditErr != nil {
+		logger.Error(auditErr, "Audit prerequisite discovery failed")
+	} else {
+		logger.Info("Discovered audit logging prerequisites",
+			"state", auditPrerequisites.State, "reason", auditPrerequisites.Reason,
+			"rolloutReady", auditPrerequisites.RolloutReady)
+	}
+	if err := stderrors.Join(metricErr, auditErr); err != nil {
+		logger.Error(err, "Dependency discovery incomplete, retrying reconciliation")
+		return ctrl.Result{}, err
 	}
 	logger.Info("Successfully reconciled virt platform")
 	return ctrl.Result{RequeueAfter: 5 * time.Minute}, nil

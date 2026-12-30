@@ -77,6 +77,32 @@ oc get clusterlogforwarder instance -n openshift-logging
 oc get pvc -n openshift-logging
 ```
 
+## Audit-access prerequisite discovery
+
+Autopilot discovers `loki.grafana.com/v1` LokiStacks and
+`observability.openshift.io/v1` ClusterLogForwarders in `openshift-logging`,
+including administrator-managed resources. Discovery is read-only and reads no
+Secrets; installation annotations alone do not prove audit collection.
+
+A supported pipeline forwards the built-in `audit` input, or a named audit input
+including `kubeAPI` (omitted sources mean all), to one `openshift-logging`
+tenant-mode stack using OpenShift service-CA TLS. Both resources must be
+operator-managed and not deleting. Custom gateway certificates, other namespaces,
+and older `logging.openshift.io` forwarders are unsupported.
+
+The forwarder must have current-generation
+`observability.openshift.io/Valid=True` and
+`observability.openshift.io/Authorized=True` conditions. Missing or stale
+validation is pending; rejected configuration is incompatible. Conflicting audit
+targets or data models cause an ambiguity error. API, permission, and malformed-data
+errors trigger retries rather than being treated as missing configuration.
+
+Discovery handles delayed API installation/removal through existing CRD events;
+unwatched changes are refreshed every five minutes. Global Autopilot opt-out stops
+discovery. Configuration and rollout readiness are separate, and neither proves
+live query health. Discovery grants no access: reader provisioning still requires
+explicit opt-in, the agreed credential contract, and release-specific validation.
+
 ## Audit dashboard
 
 With both logging opt-ins enabled and the required CRDs installed, Autopilot
