@@ -4,4 +4,6 @@ kind: Kustomization
 resources:
   - role.yaml
   - role_binding.yaml
+  - role_inspection.yaml
+  - inspection_role_binding.yaml
   - service_account.yaml

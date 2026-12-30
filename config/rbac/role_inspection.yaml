@@ -1,0 +1,28 @@
+# Namespaced permissions for publishing the Console inspection ConfigMaps.
+# delete is the grant this keeps out of the ClusterRole: the other verbs are
+# already held cluster-wide for ConfigMap assets, so this Role is what stops
+# publication from deleting a same-named object in another namespace, not what
+# stops it writing one. Applied by config/rbac/kustomization.yaml and
+# hack/deploy-local.sh; the OLM bundle carries the same rules as the CSV's
+# namespaced permissions.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: virt-platform-autopilot-inspection
+  namespace: openshift-cnv
+rules:
+  # Inspection ConfigMaps are owned by the HCO. Kubernetes owner reference
+  # admission requires delete on each dependent, so keep this permission
+  # strictly scoped to the two bounded inspection objects in this namespace.
+  - apiGroups:
+      - ""
+    resourceNames:
+      - virt-platform-autopilot-golden
+      - virt-platform-autopilot-inspection
+    resources:
+      - configmaps
+    verbs:
+      - delete
+      - get
+      - patch
+      - update

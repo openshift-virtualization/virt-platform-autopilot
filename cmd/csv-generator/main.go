@@ -80,6 +80,7 @@ type StrategyDeploymentPermissions struct {
 
 type InstallStrategySpec struct {
 	ClusterPermissions []StrategyDeploymentPermissions `json:"clusterPermissions,omitempty"`
+	Permissions        []StrategyDeploymentPermissions `json:"permissions,omitempty"`
 	Deployments        []StrategyDeploymentSpec        `json:"deployments"`
 }
 
@@ -312,7 +313,11 @@ func buildCSV(config configuration, additionalImageEnvVars []parser.EnvVar, rule
 		podLabels[allowIngressToMetricsEndpointLabel] = "true"
 	}
 
-	permissions := buildClusterPermissions(rules)
+	permissions := buildPermissions(rules)
+	// Publication of the inspection ConfigMaps is granted in the operator
+	// namespace only. Without this the OLM install path would leave the service
+	// account able to create them but not read them back.
+	namespacedPermissions := buildPermissions(rbac.NamespacedRules())
 
 	// Build relatedImages list: operator image + all additional images.
 	relatedImages := buildRelatedImages(config.operatorImage, additionalImageEnvVars)
@@ -378,6 +383,7 @@ through the existing HyperConverged resource.`,
 				Strategy: "deployment",
 				Spec: InstallStrategySpec{
 					ClusterPermissions: permissions,
+					Permissions:        namespacedPermissions,
 					Deployments: []StrategyDeploymentSpec{
 						{
 							Name:  "virt-platform-autopilot",
@@ -468,9 +474,10 @@ through the existing HyperConverged resource.`,
 	}
 }
 
-// buildClusterPermissions converts pkg/rbac Rules to OLM PolicyRules under the
-// virt-platform-autopilot service account.
-func buildClusterPermissions(rules []rbac.Rule) []StrategyDeploymentPermissions {
+// buildPermissions converts pkg/rbac Rules to OLM PolicyRules under the
+// virt-platform-autopilot service account. OLM turns clusterPermissions into
+// a ClusterRole and permissions into a namespaced Role, from the same shape.
+func buildPermissions(rules []rbac.Rule) []StrategyDeploymentPermissions {
 	policyRules := make([]PolicyRule, 0, len(rules))
 	for _, r := range rules {
 		pr := PolicyRule{
