@@ -1001,7 +1001,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Biome | Biome is a fast formatter, linter, and analyzer for web projects. | Enable Biome integration. | v2.6.10",
+                  "description": "Enable Biome | Biome is a fast formatter, linter, and analyzer for web projects. | Enable Biome integration. | v2.6.11",
                   "type": "boolean"
                 }
               },
@@ -1158,7 +1158,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Checkov | Checkov is a static code analysis tool for infrastructure-as-code files. | v3.4.14",
+                  "description": "Enable Checkov | Checkov is a static code analysis tool for infrastructure-as-code files. | v3.4.15",
                   "type": "boolean"
                 }
               },
@@ -1371,7 +1371,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Cppcheck | Cppcheck is a static code analysis tool for the C and C++ programming languages. | v2.22.0",
+                  "description": "Enable Cppcheck | Cppcheck is a static code analysis tool for the C and C++ programming languages. | v2.23.0",
                   "type": "boolean"
                 }
               },
@@ -1423,7 +1423,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Semgrep | Semgrep is a static analysis tool designed to scan code for security vulnerabilities and code quality issues. | Enable Semgrep integration. | v1.188.0",
+                  "description": "Enable Semgrep | Semgrep is a static analysis tool designed to scan code for security vulnerabilities and code quality issues. | Enable Semgrep integration. | v1.189.0",
                   "type": "boolean"
                 },
                 "config_file": {
@@ -1522,7 +1522,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Pylint | Pylint is a Python static code analysis tool. | v4.1.5",
+                  "description": "Enable Pylint | Pylint is a Python static code analysis tool. | v4.2.0",
                   "type": "boolean"
                 }
               },
@@ -1548,7 +1548,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Shopify Theme Check | A linter for Shopify themes that helps you follow Shopify theme & Liquid best practices | cli 5.2.3 | theme 3.58.2",
+                  "description": "Enable Shopify Theme Check | A linter for Shopify themes that helps you follow Shopify theme & Liquid best practices | cli 5.2.5 | theme 3.58.2",
                   "type": "boolean"
                 }
               },
@@ -1691,7 +1691,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable Blinter | Blinter is a linter for Windows batch files that provides comprehensive static analysis to identify syntax errors, security vulnerabilities, performance issues, and style problems. | v1.1.76",
+                  "description": "Enable Blinter | Blinter is a linter for Windows batch files that provides comprehensive static analysis to identify syntax errors, security vulnerabilities, performance issues, and style problems. | v1.1.79",
                   "type": "boolean"
                 }
               },
@@ -1730,7 +1730,7 @@
               "properties": {
                 "enabled": {
                   "default": true,
-                  "description": "Enable SkillSpector | SkillSpector is a security scanner for AI agent skills. It detects vulnerabilities, malicious patterns, and security risks in SKILL.md manifests and MCP configurations. | v2.13.9",
+                  "description": "Enable SkillSpector | SkillSpector is a security scanner for AI agent skills. It detects vulnerabilities, malicious patterns, and security risks in SKILL.md manifests and MCP configurations. | v2.14.0",
                   "type": "boolean"
                 }
               },
