@@ -46,7 +46,7 @@ SCHEMA_FILE = "scripts/coderabbit-schema-v3.json"
 DEFAULT_REPO = "openshift-virtualization/virt-platform-autopilot"
 TIMEOUT = 30
 SUPPORTED_VERSION = 3
-SCHEMA_SHA256 = "ad1fc342bb01e640eb93514393151b1eae6fbdb368bea07d3ef6ba80052281a6"
+SCHEMA_SHA256 = "de90cbd05bb1bc0dd09cf385d384791330131695a3bb418c3a67c29a830e4f7b"
 
 errors = []
 warnings = []
